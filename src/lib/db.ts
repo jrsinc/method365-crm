@@ -452,6 +452,8 @@ function migrate(db: DatabaseSync) {
   if (!cols("suppliers").includes("zip")) db.exec("ALTER TABLE suppliers ADD COLUMN zip TEXT");
   const pc2 = cols("products");
   for (const c of ["weight_g", "length_in", "width_in", "height_in"]) if (!pc2.includes(c)) db.exec(`ALTER TABLE products ADD COLUMN ${c} REAL`);
+  // Storage / shipping temperature (Temp. requirement).
+  if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");
   // Material ID: given automatically (MAT-00001…) and never repeated. Existing products get one in creation order.
   if (!pc2.includes("number")) db.exec("ALTER TABLE products ADD COLUMN number TEXT");
   if (!db.prepare("SELECT 1 FROM numbering WHERE entity = 'products'").get()) {

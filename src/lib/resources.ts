@@ -1,7 +1,7 @@
 import {
   ACCOUNT_TYPES, ACTIVITY_TYPES, APPROVAL_ROLES, APPROVAL_STATUSES, CAMPAIGN_CHANNELS, CAMPAIGN_STATUSES, CAMPAIGN_TYPES,
   CASE_PRIORITIES, CASE_STATUSES, CASE_TYPES, CONTACT_STATUSES, CONTACT_TYPES, DEAL_STAGES, DOCUMENT_ACCESS, DOCUMENT_CATEGORIES,
-  FORECAST_CATEGORIES, INDUSTRIES, LEAD_RATINGS, LEAD_SOURCES, LEAD_STATUSES, MIGRATION_ENTITIES, MIGRATION_STATUSES, NEXT_STEPS, DOSAGE_FORMS,
+  FORECAST_CATEGORIES, INDUSTRIES, LEAD_RATINGS, LEAD_SOURCES, LEAD_STATUSES, MIGRATION_ENTITIES, MIGRATION_STATUSES, NEXT_STEPS, DOSAGE_FORMS, TEMP_REQUIREMENTS,
   PRICE_SEGMENTS, PRODUCT_STATUSES, PRODUCT_TYPES, QUOTE_STATUSES, SOURCING_STATUSES, SUPPLIER_CATEGORIES, SUPPLIER_STATUSES,
   TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES,
   WEB_FORM_FIELDS, type Permission,
@@ -234,6 +234,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "manufacturer", label: "MFG (manufacturer)", type: "text", list: true },
       { name: "lot_number", label: "LOT", type: "text", help: "Leave blank to print TBD." },
       { name: "expiry", label: "EXP (expiry)", type: "text", help: "Date or TBD. Leave blank to print TBD." },
+      { name: "temp_requirement", label: "Temp. requirement", type: "select", options: TEMP_REQUIREMENTS, other: true, list: true, filter: true, help: "How the product must be stored and shipped, e.g. Refrigerated (2–8 °C)." },
       { name: "hts_code", label: "HTS code", type: "text", list: true },
       { name: "weight_g", label: "Weight (g)", type: "number", help: "Weight of one unit in grams." },
       { name: "length_in", label: "Length (in)", type: "number" },

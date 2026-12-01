@@ -114,6 +114,12 @@ export const TASK_PRIORITIES = ["Low", "Normal", "High", "Urgent"];
 export const TASK_CATEGORIES = ["General", "Follow-up", "Call", "Meeting", "Email", "Other"];
 export const ACTIVITY_TYPES = ["Call", "Email", "Meeting", "Note"];
 /** A product's dosage form. "Other…" in the dropdown lets people type their own. */
+/** Storage / shipping temperature a product needs (Product Master "Temp. requirement"). Other values can be typed. */
+export const TEMP_REQUIREMENTS = [
+  "Room temperature (15–25 °C)", "Controlled room temperature (20–25 °C)", "Cool (8–15 °C)", "Refrigerated (2–8 °C)",
+  "Frozen (-25 to -15 °C)", "Deep frozen (below -60 °C)", "Do not freeze",
+];
+
 export const DOSAGE_FORMS = [
   "Tablet", "Film-coated tablet", "Capsule", "Oral solution", "Oral suspension", "Syrup", "Powder", "Granules",
   "Injection", "Solution for injection", "Powder for injection", "Pre-filled syringe", "Pre-filled pen", "Vial", "Infusion",
