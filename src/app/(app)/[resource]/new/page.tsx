@@ -10,6 +10,7 @@ import { peekNumber } from "@/lib/settings";
 import { readEmailLink } from "@/lib/email-links";
 import { Card, Label, PageHeader, Select } from "@/components/ui";
 import { QuoteItems } from "@/components/quote-items";
+import { ProductLookup } from "@/components/product-lookup";
 import { all } from "@/lib/db";
 import { baseCurrency } from "@/lib/settings";
 import { GOODS_SQL, type GoodsInfo } from "@/lib/goods";
@@ -128,7 +129,7 @@ export default async function NewPage({ params, searchParams }: { params: Promis
           cancelHref={cancelHref}
           submitLabel={`Create ${def.singular.toLowerCase()}`}
           canAssign={can(user, "records.assign") || def.key === "tasks"}
-          before={relatedPicker}
+          before={def.key === "catalogue" ? <ProductLookup /> : relatedPicker}
           after={quoteLines}
         />
       </Card>

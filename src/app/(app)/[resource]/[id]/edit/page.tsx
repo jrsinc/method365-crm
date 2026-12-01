@@ -5,6 +5,7 @@ import { canEdit, getRecord } from "@/lib/records";
 import { saveRecord } from "@/lib/actions/records";
 import { formOptions } from "@/lib/page-helpers";
 import { RecordForm } from "@/components/record-form";
+import { ProductLookup } from "@/components/product-lookup";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditPage({ params }: { params: Promise<{ resource: string; id: string }> }) {
@@ -30,6 +31,7 @@ export default async function EditPage({ params }: { params: Promise<{ resource:
           cancelHref={`/${def.key}/${id}`}
           canAssign={can(user, "records.assign") || def.key === "tasks"}
           confirmPassword
+          before={def.key === "catalogue" ? <ProductLookup /> : undefined}
           confirmHint={def.key === "accounts"
             ? "Account changes are checked and your sales managers are notified."
             : "Every change is checked against your password and recorded in the audit log."}
