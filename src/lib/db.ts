@@ -469,6 +469,13 @@ function migrate(db: DatabaseSync) {
     }
   }
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_number ON products(number) WHERE number IS NOT NULL");
+  // The public product search page (drug search and quote request) sends requests here: /api/forms/quote-request.
+  if (!db.prepare("SELECT 1 FROM web_forms WHERE slug = 'quote-request'").get()) {
+    db.prepare(`INSERT INTO web_forms (id, name, slug, title, fields, lead_source, success_message, active)
+      VALUES (?, 'Website quote requests', 'quote-request', 'Request a quote', ?, 'Website', ?, 1)`).run(
+      crypto.randomUUID(), JSON.stringify(["first_name", "last_name", "email", "phone", "company", "message"]),
+      "Thank you. Your quote request has been received and we will reply by email.");
+  }
   if (!cols("leads").includes("website")) db.exec("ALTER TABLE leads ADD COLUMN website TEXT");
   if (!cols("suppliers").includes("state")) db.exec("ALTER TABLE suppliers ADD COLUMN state TEXT");
 
