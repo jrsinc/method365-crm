@@ -99,7 +99,8 @@ export function DealLines({
                   id="dl_search"
                   products={products}
                   onPick={(p) => { if (pickedId.current) pickedId.current.value = p.id; pickForm.current?.requestSubmit(); }}
-                  onNoMatch={(q) => { setQuery(q); setMode("new"); }}
+                  onCreate={(q) => { setQuery(q); setMode("new"); }}
+                  createLabel={(q) => `+ Add “${q}” as a new product`}
                 />
               </div>
               <div><Label htmlFor="dl_qty">Quantity</Label><Input id="dl_qty" name="quantity" type="number" min={0} step="any" defaultValue={1} /></div>

@@ -12,13 +12,14 @@ const bare = (s: string) => s.toLowerCase().replace(/[\s\-./]/g, "");
 /**
  * Type a product's name, NDC / DIN, Material ID or code, then pick it from the list (click, or arrow keys and Enter).
  * Picking calls `onPick` straight away and clears the box, ready for the next product.
+ * With `onCreate`, the list ends with "+ …" for what was typed (e.g. a custom quote line), unless a product has exactly that name.
  */
 export function ProductSearch<P extends SearchableProduct>({
   products, onPick, placeholder = "Type a product name, NDC or code…", id, disabled, isPickable = (p) => (p.status ? p.status === "Active" : p.active !== 0),
-  onNoMatch,
+  onCreate, createLabel = (t) => `+ Add “${t}” as a new line`,
 }: {
   products: P[]; onPick: (p: P) => void; placeholder?: string; id?: string; disabled?: boolean;
-  isPickable?: (p: P) => boolean; onNoMatch?: (query: string) => void;
+  isPickable?: (p: P) => boolean; onCreate?: (query: string) => void; createLabel?: (query: string) => string;
 }) {
   const auto = useId();
   const listId = `${id ?? auto}-list`;
@@ -45,7 +46,17 @@ export function ProductSearch<P extends SearchableProduct>({
     setHi(0);
     box.current?.focus();
   };
-  const show = open && q.trim().length > 0;
+  const typed = q.trim();
+  const canCreate = !!onCreate && !!typed && !matches.some((p) => p.name.trim().toLowerCase() === typed.toLowerCase());
+  const last = matches.length - 1 + (canCreate ? 1 : 0);   // the "+ …" entry comes after the products
+  const create = () => {
+    if (!onCreate || !typed) return;
+    onCreate(typed);
+    setQ("");
+    setOpen(false);
+    setHi(0);
+  };
+  const show = open && typed.length > 0;
 
   return (
     <div className="relative">
@@ -56,9 +67,14 @@ export function ProductSearch<P extends SearchableProduct>({
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
-          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, matches.length - 1)); }
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((h) => Math.min(h + 1, last)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
-          else if (e.key === "Enter") { e.preventDefault(); if (show && matches[hi]) pick(matches[hi]); }
+          else if (e.key === "Enter") {
+            e.preventDefault();
+            if (!show) return;
+            if (matches[hi]) pick(matches[hi]);
+            else if (canCreate) create();
+          }
           else if (e.key === "Escape") setOpen(false);
         }}
         className="w-full"
@@ -80,12 +96,18 @@ export function ProductSearch<P extends SearchableProduct>({
               </li>
             );
           })}
-          {matches.length === 0 && (
-            <li className="px-3 py-2 text-ink-2">
-              No product matches “{q.trim()}”.
-              {onNoMatch && <> <button type="button" className="font-medium text-accent hover:underline" onMouseDown={(e) => { e.preventDefault(); onNoMatch(q.trim()); }}>Add it as a new product</button></>}
+          {matches.length === 0 && <li className="px-3 pb-1 pt-2 text-xs text-ink-3">No product matches “{typed}”.</li>}
+          {canCreate && (
+            <li
+              role="option" aria-selected={hi === matches.length}
+              onMouseDown={(e) => { e.preventDefault(); create(); }}
+              onMouseEnter={() => setHi(matches.length)}
+              className={`cursor-pointer border-t border-line px-3 py-2 font-medium text-accent ${hi === matches.length ? "bg-surface-2" : ""}`}
+            >
+              {createLabel(typed)}
             </li>
           )}
+          {matches.length === 0 && !canCreate && <li className="px-3 pb-2 text-xs text-ink-3">Check the spelling, or search by NDC or Material ID.</li>}
         </ul>
       )}
     </div>

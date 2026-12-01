@@ -134,6 +134,8 @@ export function QuoteItems({
                   placeholder="Add a product: type its name, NDC or Material ID…"
                   isPickable={(p) => !!p.active}
                   onPick={(p) => { setItems((xs) => [...xs, { quantity: 1, ...fromProduct(p) } as QuoteItemInput]); setDirty(true); }}
+                  // Not in the Product Master: a custom line with what was typed as its title.
+                  onCreate={(t) => { setItems((xs) => [...xs, { product_id: null, description: t, quantity: 1, unit_price: 0 }]); setDirty(true); }}
                 />
               </div>
               <Button type="button" onClick={() => { setItems((xs) => [...xs, { product_id: null, description: "", quantity: 1, unit_price: 0 }]); setDirty(true); }}>Add custom line</Button>
