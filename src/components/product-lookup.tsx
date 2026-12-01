@@ -7,7 +7,7 @@ import { Button, Input, Notice } from "./ui";
 const MARKETS = [
   { v: "NDC", l: "USA (NDC)", hint: "NDC (e.g. 0078-1021-84) or product name (e.g. Vijoice)" },
   { v: "DIN", l: "Canada (DIN)", hint: "DIN (e.g. 02242705) or brand name (e.g. Aromasin)" },
-  { v: "EU MA", l: "EU (EMA)", hint: "Medicine name or active substance, e.g. Piqray" },
+  { v: "EU MA", l: "EU (EMA)", hint: "MA number (EU/1/15/1024), name or active substance, e.g. Piqray" },
 ];
 
 const setNative = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) => {
@@ -58,7 +58,7 @@ export function ProductLookup() {
       const type = (form.querySelector<HTMLSelectElement>('[name="material_id_type"]')?.value ?? "");
       const id = (form.querySelector<HTMLInputElement>('[name="material_id"]')?.value ?? "").trim();
       if (MARKETS.some((x) => x.v === type)) { mk = type; setMarket(type); }
-      if (id && mk !== "EU MA") { text = id; setQ(id); }
+      if (id) { text = id; setQ(id); }
     }
     setErr(""); setDone(""); setRes(null);
     start(async () => {
@@ -83,7 +83,7 @@ export function ProductLookup() {
   return (
     <div ref={box} className="rounded-lg border border-line bg-surface-2/60 p-3">
       <p className="text-sm font-medium">Fill in from the official register</p>
-      <p className="mb-2 text-xs text-ink-2">USA: FDA NDC Directory · Canada: Health Canada Drug Product Database · EU: EMA (centrally authorised medicines, by name).</p>
+      <p className="mb-2 text-xs text-ink-2">USA: FDA NDC Directory · Canada: Health Canada Drug Product Database · EU: European Commission Union Register + EMA (centrally authorised medicines, by MA number or name).</p>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-md border border-line bg-surface p-0.5 text-xs font-medium" role="radiogroup" aria-label="Market">
           {MARKETS.map((x) => (

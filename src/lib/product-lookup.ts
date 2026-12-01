@@ -4,8 +4,10 @@ import "server-only";
  * Product details from official public registers, to fill the Product Master:
  *  - USA:    openFDA NDC Directory (https://open.fda.gov/apis/drug/ndc/), by NDC. Optional OPENFDA_API_KEY raises the daily limit.
  *  - Canada: Health Canada Drug Product Database API (https://health-products.canada.ca/api/drug/), by DIN.
- *  - EU:     EMA's medicines JSON data file (centrally authorised medicines, updated twice a day), by name,
- *            active substance or EMA product number. It has no per-pack EU/1/… numbers, strengths or pack sizes.
+ *  - EU:     the European Commission's Union Register of medicinal products (every centrally authorised human
+ *            medicine with its EU/1/… marketing authorisation (MA) number), joined with EMA's medicines JSON data file
+ *            (status, ATC code, EPAR). Search by MA number (EU/1/15/1024 or a pack's EU/1/15/1024/003), name,
+ *            active substance or EMA product number. Neither has strengths or pack sizes.
  * No key or account is needed for any of them. Nothing about the user or the CRM is sent.
  */
 export type LookupFields = Partial<Record<
@@ -239,34 +241,99 @@ async function emaMedicines(): Promise<EmaMedicine[]> {
   return rows;
 }
 
+/* ---------------- EU: Union Register (EU/1/… MA numbers) ---------------- */
+
+const REGISTER_URL = "https://ec.europa.eu/health/documents/community-register/html/reg_hum_act.htm";
+const registerPage = (id: string) => `https://ec.europa.eu/health/documents/community-register/html/h${id}.htm`;
+type RegisterMedicine = { ma: string; id: string; name: string; inn: string; company: string };
+let registerCache: { at: number; rows: RegisterMedicine[] } | null = null;
+
+const unescapeHtml = (s: string) => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+
+/** Every authorised human medicine in the Union Register: the page carries them as a JSON array (`var dataSet = [...]`). */
+async function registerMedicines(): Promise<RegisterMedicine[]> {
+  if (registerCache && Date.now() - registerCache.at < 6 * 3600_000) return registerCache.rows;
+  const r = await fetch(REGISTER_URL, { signal: AbortSignal.timeout(60_000), headers: { "User-Agent": "CRM product lookup" }, cache: "no-store" });
+  if (!r.ok) throw new Error(`Union Register ${r.status}`);
+  const html = await r.text();
+  const m = html.match(/var dataSet\s*=\s*(\[[\s\S]*?\]);\s*\n/);
+  if (!m) throw new Error("Union Register format changed");
+  // The indications carry raw line breaks and tabs, which JSON doesn't allow inside strings.
+  const data = JSON.parse(m[1].replace(/[\u0000-\u001f]/g, " ")) as { eu_num?: { display?: string; pre?: string; id?: string }; name?: string; inn?: string; company?: string }[];
+  const rows = data
+    .filter((x) => x.eu_num?.pre === "h" && x.eu_num.display && x.name)
+    .map((x) => ({ ma: x.eu_num!.display!, id: x.eu_num!.id ?? "", name: unescapeHtml(x.name!), inn: unescapeHtml(x.inn ?? ""), company: unescapeHtml(x.company ?? "") }));
+  registerCache = { at: Date.now(), rows };
+  return rows;
+}
+
+/** "EU/1/15/1024", "eu 1 15 1024 003", "EU/1/15/1024/003" → { product: "EU/1/15/1024", pack: "EU/1/15/1024/003" | null }. */
+export function parseEuMa(input: string): { product: string; pack: string | null } | null {
+  const m = input.trim().match(/^EU[\s/.-]*([12])[\s/.-]+(\d{2})[\s/.-]+(\d{1,4})(?:[\s/.-]+(\d{1,3}))?$/i);
+  if (!m) return null;
+  const product = `EU/${m[1]}/${m[2]}/${Number(m[3])}`;
+  return { product, pack: m[4] ? `${product}/${m[4].padStart(3, "0")}` : null };
+}
+
 export async function lookupEu(input: string): Promise<LookupResult> {
-  const q = input.trim().toLowerCase();
-  if (q.length < 3) return { ok: false, error: "For EU products, type at least 3 letters of the medicine name or active substance (EU/1/… numbers aren't in EMA's data)." };
-  let rows: EmaMedicine[];
-  try { rows = await emaMedicines(); } catch { return { ok: false, error: "EMA's medicines data couldn't be downloaded just now. Try again in a minute." }; }
-  const hits = rows
-    .filter((m) => [m.name_of_medicine, m.active_substance, m.international_non_proprietary_name_common_name, m.ema_product_number].some((v) => (v ?? "").toLowerCase().includes(q)))
-    .sort((a, b) => Number(b.medicine_status === "Authorised") - Number(a.medicine_status === "Authorised") || Number(b.name_of_medicine.toLowerCase().startsWith(q)) - Number(a.name_of_medicine.toLowerCase().startsWith(q)))
-    .slice(0, 15);
-  if (!hits.length) return { ok: false, error: `No centrally authorised EU medicine matches "${input.trim()}". Nationally authorised products aren't in EMA's data.` };
+  const raw = input.trim(), q = raw.toLowerCase();
+  const ma = parseEuMa(raw);
+  if (!ma && q.length < 3) return { ok: false, error: "For EU products, type the MA number (e.g. EU/1/15/1024) or at least 3 letters of the medicine name or active substance." };
+  if (ma && ma.product.startsWith("EU/2/")) return { ok: false, error: `${ma.product} is a veterinary medicine. Only human medicines can be looked up.` };
+
+  // Both sources are downloaded once and kept for 6 hours. Either one alone is enough to answer.
+  const [reg, ema] = await Promise.all([registerMedicines().catch(() => null), emaMedicines().catch(() => null)]);
+  if (!reg && !ema) return { ok: false, error: "The EU registers (European Commission and EMA) couldn't be reached just now. Try again in a minute." };
+  if (ma && !reg) return { ok: false, error: "The European Commission's Union Register couldn't be reached just now, so MA numbers can't be looked up. Try again in a minute, or search by name." };
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const emaByName = new Map((ema ?? []).map((m) => [key(m.name_of_medicine), m] as const));
+  const regByName = new Map((reg ?? []).map((r) => [key(r.name), r] as const));
+
+  type Hit = { reg: RegisterMedicine | null; ema: EmaMedicine | null };
+  let hits: Hit[];
+  if (ma) {
+    const r = reg!.find((x) => x.ma === ma.product);
+    if (!r) return { ok: false, error: `No authorised EU medicine has the MA number ${ma.product}. It may have been withdrawn, or it's a national authorisation (not in the EU registers).` };
+    hits = [{ reg: r, ema: emaByName.get(key(r.name)) ?? null }];
+  } else {
+    const has = (...v: (string | undefined)[]) => v.some((x) => (x ?? "").toLowerCase().includes(q));
+    const fromEma: Hit[] = (ema ?? [])
+      .filter((m) => has(m.name_of_medicine, m.active_substance, m.international_non_proprietary_name_common_name, m.ema_product_number))
+      .map((m) => ({ ema: m, reg: regByName.get(key(m.name_of_medicine)) ?? null }));
+    const seen = new Set(fromEma.map((h) => key(h.ema!.name_of_medicine)));
+    const fromReg: Hit[] = (reg ?? []).filter((r) => !seen.has(key(r.name)) && has(r.name, r.inn, r.ma)).map((r) => ({ reg: r, ema: null }));
+    const authorised = (h: Hit) => Number(!!h.reg || h.ema?.medicine_status === "Authorised");
+    const starts = (h: Hit) => Number((h.reg?.name ?? h.ema?.name_of_medicine ?? "").toLowerCase().startsWith(q));
+    hits = [...fromEma, ...fromReg].sort((a, b) => authorised(b) - authorised(a) || starts(b) - starts(a)).slice(0, 15);
+  }
+  if (!hits.length) return { ok: false, error: `No centrally authorised EU medicine matches "${raw}". Nationally authorised products aren't in the EU registers.` };
+
   return {
-    ok: true, source: "European Medicines Agency (centrally authorised medicines)", sourceUrl: "https://www.ema.europa.eu/en/about-us/about-website/download-website-data-json-data-format",
-    choices: hits.map((m) => {
-      const inn = (m.international_non_proprietary_name_common_name || m.active_substance || "").toLowerCase();
-      const name = `${m.name_of_medicine}${inn ? ` (${inn})` : ""}`;
+    ok: true,
+    source: reg ? "European Commission Union Register + European Medicines Agency" : "European Medicines Agency (centrally authorised medicines)",
+    sourceUrl: reg ? "https://ec.europa.eu/health/documents/community-register/html/reg_hum_act.htm" : "https://www.ema.europa.eu/en/about-us/about-website/download-website-data-json-data-format",
+    choices: hits.map(({ reg: r, ema: m }) => {
+      const brand = r?.name ?? m!.name_of_medicine;
+      const inn = (m?.international_non_proprietary_name_common_name || m?.active_substance || r?.inn || "").toLowerCase();
+      const name = `${brand}${inn ? ` (${inn})` : ""}`;
+      const holder = r?.company || m?.marketing_authorisation_developer_applicant_holder || "";
+      // The pack number when one was typed, else the product's MA number (add the pack's /001, /002… yourself).
+      const maNo = ma?.pack ?? r?.ma ?? "";
       return {
         label: name,
-        detail: [m.marketing_authorisation_developer_applicant_holder, m.medicine_status, m.ema_product_number].filter(Boolean).join(" · "),
+        detail: [maNo || "No EU/1/… number found", holder, m?.medicine_status ?? (r ? "Authorised" : "")].filter(Boolean).join(" · "),
         fields: {
-          name, material_id_type: "EU MA", manufacturer: m.marketing_authorisation_developer_applicant_holder,
+          name, material_id_type: "EU MA", ...(maNo ? { material_id: maNo } : {}), manufacturer: holder,
           description: [
-            `Active substance: ${m.active_substance || "—"}`,
-            m.atc_code_human ? `ATC code: ${m.atc_code_human}` : "",
-            m.therapeutic_area_mesh ? `Therapeutic area: ${m.therapeutic_area_mesh}` : "",
-            `EMA product number: ${m.ema_product_number} · Status: ${m.medicine_status}${m.marketing_authorisation_date ? ` (authorised ${m.marketing_authorisation_date})` : ""}`,
-            [m.generic === "Yes" && "Generic", m.biosimilar === "Yes" && "Biosimilar", m.orphan_medicine === "Yes" && "Orphan medicine"].filter(Boolean).join(", "),
-            m.medicine_url ? `EPAR: ${m.medicine_url}` : "",
-            `Source: EMA medicines data, looked up ${today()}. Enter the EU/1/… number of the exact pack yourself.`,
+            `Active substance: ${m?.active_substance || r?.inn || "—"}`,
+            maNo ? `EU MA number: ${maNo}${ma?.pack ? "" : " (product level; each pack adds /001, /002…)"}` : "",
+            m?.atc_code_human ? `ATC code: ${m.atc_code_human}` : "",
+            m?.therapeutic_area_mesh ? `Therapeutic area: ${m.therapeutic_area_mesh}` : "",
+            m ? `EMA product number: ${m.ema_product_number} · Status: ${m.medicine_status}${m.marketing_authorisation_date ? ` (authorised ${m.marketing_authorisation_date})` : ""}` : "",
+            m ? [m.generic === "Yes" && "Generic", m.biosimilar === "Yes" && "Biosimilar", m.orphan_medicine === "Yes" && "Orphan medicine"].filter(Boolean).join(", ") : "",
+            r?.id ? `Union Register: ${registerPage(r.id)}` : "",
+            m?.medicine_url ? `EPAR: ${m.medicine_url}` : "",
+            `Source: ${[r && "EU Union Register", m && "EMA medicines data"].filter(Boolean).join(" and ")}, looked up ${today()}.`,
           ].filter(Boolean).join("\n"),
         },
       };

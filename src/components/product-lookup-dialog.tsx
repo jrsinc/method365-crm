@@ -9,7 +9,7 @@ import { Button, Input, Notice } from "./ui";
 export const LOOKUP_MARKETS = [
   { v: "NDC", l: "USA (FDA)", hint: "NDC (e.g. 0078-1021-84) or product name" },
   { v: "DIN", l: "Canada", hint: "DIN (e.g. 02242705) or brand name" },
-  { v: "EU MA", l: "EU (EMA)", hint: "Medicine name or active substance" },
+  { v: "EU MA", l: "EU (EMA)", hint: "MA number (EU/1/15/1024), name or active substance" },
 ];
 
 /**
