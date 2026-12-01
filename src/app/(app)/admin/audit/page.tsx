@@ -3,7 +3,7 @@ import { all, get } from "@/lib/db";
 import { dateTime } from "@/lib/format";
 import { hrefWith, str, type SP } from "@/lib/page-helpers";
 import { Button, Card, Input, LinkButton, PageHeader, Select } from "@/components/ui";
-import Link from "next/link";
+import Link from "@/components/link";
 
 export const metadata = { title: "Audit log" };
 const PAGE = 50;

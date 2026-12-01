@@ -1,7 +1,7 @@
 import {
   ACCOUNT_TYPES, ACTIVITY_TYPES, APPROVAL_ROLES, APPROVAL_STATUSES, CAMPAIGN_CHANNELS, CAMPAIGN_STATUSES, CAMPAIGN_TYPES,
   CASE_PRIORITIES, CASE_STATUSES, CASE_TYPES, CONTACT_STATUSES, CONTACT_TYPES, DEAL_STAGES, DOCUMENT_ACCESS, DOCUMENT_CATEGORIES,
-  FORECAST_CATEGORIES, INDUSTRIES, LEAD_RATINGS, LEAD_SOURCES, LEAD_STATUSES, MIGRATION_ENTITIES, MIGRATION_STATUSES, NEXT_STEPS, DOSAGE_FORMS, TEMP_REQUIREMENTS,
+  FORECAST_CATEGORIES, TICKET_CATEGORIES, TICKET_STATUSES, SALES_ORDER_STATUSES, PURCHASE_ORDER_STATUSES, INDUSTRIES, LEAD_RATINGS, LEAD_SOURCES, LEAD_STATUSES, MIGRATION_ENTITIES, MIGRATION_STATUSES, NEXT_STEPS, DOSAGE_FORMS, TEMP_REQUIREMENTS,
   PRICE_SEGMENTS, PRODUCT_STATUSES, PRODUCT_TYPES, QUOTE_STATUSES, SOURCING_STATUSES, SUPPLIER_CATEGORIES, SUPPLIER_STATUSES,
   TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES,
   WEB_FORM_FIELDS, type Permission,
@@ -43,7 +43,7 @@ export type Field = {
 export type ResourceKey =
   | "leads" | "contacts" | "accounts" | "opportunities" | "catalogue" | "quotes" | "tasks" | "activities" | "forms"
   | "cases" | "campaigns" | "approvals" | "sourcing" | "suppliers" | "documents"
-  | "price-books" | "price-entries" | "supplier-prices" | "contracts" | "margin-floors" | "migration";
+  | "price-books" | "price-entries" | "supplier-prices" | "contracts" | "margin-floors" | "migration" | "tickets" | "sales-orders" | "purchase-orders";
 
 /** Reference dropdowns that can create a missing record on the spot from just its name. */
 export const QUICK_ADD: ResourceKey[] = ["accounts", "suppliers", "contacts", "opportunities", "catalogue", "price-books"];
@@ -162,6 +162,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { resource: "contacts", fk: "account_id", label: "Contacts" },
       { resource: "opportunities", fk: "account_id", label: "Opportunities" },
       { resource: "quotes", fk: "account_id", label: "Quotes" },
+      { resource: "sales-orders", fk: "account_id", label: "Sales orders" },
       { resource: "cases", fk: "account_id", label: "Cases" },
       { resource: "documents", fk: "account_id", label: "Documents" },
     ],
@@ -195,6 +196,8 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
     bulkFields: ["stage", "forecast_category"],
     related: [
       { resource: "quotes", fk: "deal_id", label: "Quotes" },
+      { resource: "sales-orders", fk: "deal_id", label: "Sales orders" },
+      { resource: "purchase-orders", fk: "deal_id", label: "Purchase orders" },
       { resource: "sourcing", fk: "deal_id", label: "Sourcing requests" },
       { resource: "cases", fk: "deal_id", label: "Cases" },
     ],
@@ -236,10 +239,10 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "expiry", label: "EXP (expiry)", type: "text", help: "Date or TBD. Leave blank to print TBD." },
       { name: "temp_requirement", label: "Temp. requirement", type: "select", options: TEMP_REQUIREMENTS, other: true, list: true, filter: true, help: "How the product must be stored and shipped, e.g. Refrigerated (2–8 °C)." },
       { name: "hts_code", label: "HTS code", type: "text", list: true },
-      { name: "weight_g", label: "Weight (g)", type: "number", help: "Weight of one unit in grams." },
-      { name: "length_in", label: "Length (in)", type: "number" },
-      { name: "width_in", label: "Width (in)", type: "number" },
-      { name: "height_in", label: "Height (in)", type: "number" },
+      { name: "weight_kg", label: "Weight (kg)", type: "number", list: true, help: "Weight of one pack in kilograms, e.g. 0.12." },
+      { name: "length_cm", label: "Length (cm)", type: "number", list: true },
+      { name: "width_cm", label: "Width (cm)", type: "number", list: true },
+      { name: "height_cm", label: "Height (cm)", type: "number", list: true },
       { name: "uom", label: "Unit (per)", type: "text", default: "EACH", help: "Printed in the \"per\" column, e.g. EACH, BOX, VIAL." },
       { name: "sku", label: "Code", type: "text" },
       { name: "type", label: "Type", type: "select", options: PRODUCT_TYPES, default: "Product", required: true, list: true, filter: true },
@@ -256,6 +259,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
   quotes: {
     key: "quotes", table: "quotes", label: "Quotes", singular: "Quote",
     numberEntity: "quotes", numberField: "number", ownerField: "owner_id",
+    related: [{ resource: "sales-orders", fk: "quote_id", label: "Sales orders" }],
     titleSql: (a) => `COALESCE(${a}.number, ${a}.subject)`,
     searchable: ["number", "subject"],
     defaultSort: "created_at", timeline: true,
@@ -356,6 +360,86 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "resolution", label: "Resolution", type: "textarea", full: true },
     ],
   },
+  "sales-orders": {
+    // Made from a Won / Accepted quote ("Create sales order"), with its own copy of the lines.
+    key: "sales-orders", table: "sales_orders", label: "Sales orders", singular: "Sales order",
+    numberEntity: "sales_orders", numberField: "number", ownerField: "owner_id",
+    titleSql: (a) => `COALESCE(${a}.number, 'Sales order')`,
+    searchable: ["number", "customer_po", "erp_number"],
+    defaultSort: "created_at", timeline: true,
+    bulkFields: ["status"],
+    related: [{ resource: "purchase-orders", fk: "sales_order_id", label: "Purchase orders" }],
+    fields: [
+      { name: "number", label: "SO #", type: "text", readOnly: true, list: true },
+      { name: "account_id", label: "Customer", type: "ref", ref: "accounts", required: true, list: true },
+      { name: "contact_id", label: "Contact", type: "ref", ref: "contacts", filterBy: "account_id" },
+      { name: "deal_id", label: "Opportunity", type: "ref", ref: "opportunities", filterBy: "account_id", list: true },
+      { name: "quote_id", label: "Quote", type: "ref", ref: "quotes", filterBy: "account_id" },
+      { name: "status", label: "Status", type: "select", options: SALES_ORDER_STATUSES, default: "Confirmed", required: true, list: true, filter: true },
+      { name: "order_date", label: "Order date", type: "date", list: true },
+      { name: "customer_po", label: "Customer PO #", type: "text", list: true, help: "The customer's own purchase order number." },
+      { name: "expected_ship_date", label: "Expected ship date", type: "date" },
+      { name: "total", label: "Total", type: "money", currencyField: "currency", readOnly: true, list: true },
+      { name: "currency", label: "Currency", type: "currency" },
+      { name: "discount_pct", label: "Discount", type: "percent", default: 0 },
+      { name: "tax_pct", label: "Tax", type: "percent", default: 0 },
+      { name: "handling_charge", label: "Handling charge", type: "money", currencyField: "currency" },
+      { name: "payment_terms", label: "Payment terms", type: "text" },
+      { name: "incoterm", label: "Incoterm", type: "select", options: ["EXW", "FCA", "FOB", "CPT", "CIP", "DAP", "DDP"] },
+      { name: "erp_number", label: "ERP order #", type: "text", readOnly: true },
+      owner,
+      { name: "bill_to", label: "Bill to", type: "textarea", full: true },
+      { name: "ship_to", label: "Ship to", type: "textarea", full: true },
+      { name: "notes", label: "Notes", type: "textarea", full: true, help: "Printed on the sales order." },
+    ],
+  },
+  "purchase-orders": {
+    // To a supplier, usually from a sales order ("Create purchase order"), with the supplier's prices.
+    key: "purchase-orders", table: "purchase_orders", label: "Purchase orders", singular: "Purchase order",
+    numberEntity: "purchase_orders", numberField: "number", ownerField: "owner_id",
+    titleSql: (a) => `COALESCE(${a}.number, 'Purchase order')`,
+    searchable: ["number", "supplier_ref"],
+    defaultSort: "created_at", timeline: true,
+    bulkFields: ["status"],
+    fields: [
+      { name: "number", label: "PO #", type: "text", readOnly: true, list: true },
+      { name: "supplier_id", label: "Supplier", type: "ref", ref: "suppliers", required: true, list: true },
+      { name: "sales_order_id", label: "Sales order", type: "ref", ref: "sales-orders", list: true },
+      { name: "deal_id", label: "Opportunity", type: "ref", ref: "opportunities" },
+      { name: "status", label: "Status", type: "select", options: PURCHASE_ORDER_STATUSES, default: "Draft", required: true, list: true, filter: true },
+      { name: "order_date", label: "Order date", type: "date", list: true },
+      { name: "expected_date", label: "Expected delivery", type: "date", list: true },
+      { name: "supplier_ref", label: "Supplier's reference", type: "text", help: "The supplier's order confirmation or invoice number." },
+      { name: "total", label: "Total", type: "money", currencyField: "currency", readOnly: true, list: true },
+      { name: "currency", label: "Currency", type: "currency" },
+      { name: "shipping_cost", label: "Shipping cost", type: "money", currencyField: "currency" },
+      { name: "payment_terms", label: "Payment terms", type: "text" },
+      { name: "incoterm", label: "Incoterm", type: "select", options: ["EXW", "FCA", "FOB", "CPT", "CIP", "DAP", "DDP"] },
+      owner,
+      { name: "ship_to", label: "Deliver to", type: "textarea", full: true },
+      { name: "notes", label: "Notes to supplier", type: "textarea", full: true, help: "Printed on the purchase order." },
+    ],
+  },
+  tickets: {
+    // Any user raises a ticket about a problem; Super Admins see every ticket and answer it. Users see only their own.
+    key: "tickets", table: "tickets", label: "Support tickets", singular: "Ticket",
+    numberEntity: "tickets", numberField: "number", ownerField: null,
+    titleSql: (a) => `${a}.subject`,
+    searchable: ["number", "subject", "description"],
+    defaultSort: "created_at",
+    bulkFields: ["status", "priority"],
+    fields: [
+      { name: "subject", label: "Subject", type: "text", required: true, full: true, help: "In a few words, what's the problem?" },
+      { name: "number", label: "Ticket #", type: "text", readOnly: true, list: true },
+      { name: "category", label: "Category", type: "select", options: TICKET_CATEGORIES, default: "Problem / error", required: true, list: true, filter: true },
+      { name: "priority", label: "Priority", type: "select", options: CASE_PRIORITIES, default: "Medium", required: true, list: true, filter: true },
+      { name: "status", label: "Status", type: "select", options: TICKET_STATUSES, default: "New", required: true, list: true, filter: true },
+      { name: "assigned_to", label: "Assigned to", type: "user", list: true, filter: true, help: "The Super Admin handling it." },
+      { name: "page_url", label: "Page or record", type: "text", full: true, help: "Where it happened: paste the page address, or name the record (e.g. Quote Q-2026-00003)." },
+      { name: "description", label: "What happened", type: "textarea", required: true, full: true, help: "What you did, what you expected, and what happened instead. Copy any error message." },
+      { name: "resolution", label: "Resolution", type: "textarea", full: true, help: "Filled in by the Super Admin when it's solved." },
+    ],
+  },
   campaigns: {
     key: "campaigns", table: "campaigns", label: "Campaigns", singular: "Campaign",
     ownerField: "owner_id",
@@ -428,6 +512,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
     related: [
       { resource: "supplier-prices", fk: "supplier_id", label: "Product prices from this supplier" },
       { resource: "sourcing", fk: "supplier_id", label: "Sourcing requests" },
+      { resource: "purchase-orders", fk: "supplier_id", label: "Purchase orders" },
     ],
     fields: [
       { name: "number", label: "Supplier #", type: "text", readOnly: true },

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ComponentProps, ReactNode } from "react";
 import { Icon } from "./icons";
 import { SearchSelect } from "./search-select";

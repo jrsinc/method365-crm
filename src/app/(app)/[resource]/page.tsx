@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { moduleOf } from "@/lib/roles";
 import { allOptions } from "@/lib/picklists";

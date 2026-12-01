@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useActionState, useRef, useState } from "react";
 import { ProductSearch } from "./product-search";
 import type { LineState } from "@/lib/actions/deal-lines";
@@ -11,8 +11,19 @@ import { unitOf, type GoodsInfo } from "@/lib/goods";
 type Line = {
   id: string; product_id: string | null; description: string; quantity: number; target_price: number | null; status: string | null; sku: string | null;
   dosage_form?: string | null; pack_size?: string | null; sourcing_href: string;
+  weight_kg?: number | null; length_cm?: number | null; width_cm?: number | null; height_cm?: number | null;
 } & GoodsInfo;
 type Product = { id: string; name: string; sku: string | null; status: string; unit_price: number; lot_number: string | null; expiry: string | null; material_id: string | null; number?: string | null };
+
+const kg = (n: number) => `${Number(n.toFixed(3)).toLocaleString("en-US")} kg`;
+/** "0.12 kg · 10 × 5 × 3 cm" for a line's product (each pack). */
+function sizeText(l: { weight_kg?: number | null; length_cm?: number | null; width_cm?: number | null; height_cm?: number | null }) {
+  const dims = [l.length_cm, l.width_cm, l.height_cm];
+  return [
+    l.weight_kg != null ? `${kg(Number(l.weight_kg))} per pack` : "",
+    dims.some((d) => d != null) ? `${dims.map((d) => (d == null ? "?" : Number(d))).join(" × ")} cm` : "",
+  ].filter(Boolean).join(" · ");
+}
 
 export function DealLines({
   lines, products, editable, productTypes, dosageForms, canManageProducts, addAction, addNewAction, removeAction, currency,
@@ -36,6 +47,7 @@ export function DealLines({
   const pickedId = useRef<HTMLInputElement>(null);
   const fmt = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(n));
   const total = lines.reduce((s, l) => s + (l.target_price ?? 0) * l.quantity, 0);
+  const totalKg = lines.reduce((s, l) => s + (Number(l.weight_kg) || 0) * l.quantity, 0);
 
   return (
     <div>
@@ -59,6 +71,7 @@ export function DealLines({
                     {l.product_id ? <Link href={`/catalogue/${l.product_id}`} className="font-medium hover:underline">{l.description}</Link> : <span className="font-medium">{l.description}</span>}
                     {l.status && l.status !== "Active" && <span className="ml-2"><Badge>{l.status}</Badge></span>}
                     {(l.dosage_form || l.pack_size) && <p className="text-xs text-ink-2">{[l.dosage_form, l.pack_size].filter(Boolean).join(" · ")}</p>}
+                    {sizeText(l) && <p className="text-xs text-ink-2">{sizeText(l)}</p>}
                     {l.product_id && <GoodsDescription title="" goods={l} className="text-ink-2" />}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{l.quantity}</td>
@@ -76,7 +89,7 @@ export function DealLines({
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={5} className="px-3 py-2 text-right text-xs text-ink-2">Total</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(total)}</td><td data-nocopy /></tr></tfoot>
+            <tfoot><tr><td colSpan={5} className="px-3 py-2 text-right text-xs text-ink-2">Total{totalKg ? ` · ${kg(totalKg)} total weight` : ""}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(total)}</td><td data-nocopy /></tr></tfoot>
           </table>
         </div>
       )}

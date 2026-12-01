@@ -21,6 +21,7 @@ export const seesAll = (user: SessionUser) => user.role === "SUPER_ADMIN" || can
 
 export function canReadAll(def: ResourceDef, user: SessionUser) {
   // Accounts: everyone sees the whole company list; editing is still limited by canEdit (owner, creator, their managers).
+  if (def.key === "tickets") return user.role === "SUPER_ADMIN";
   return !def.ownerField || !!def.managePerm || def.key === "accounts" || seesAll(user);
 }
 
@@ -42,6 +43,8 @@ export function scopeSql(def: ResourceDef, user: SessionUser, alias = "t"): { sq
     };
   }
   if (canReadAll(def, user)) return { sql: "1=1", params: [] };
+  // Support tickets: everyone else sees only the tickets they raised.
+  if (def.key === "tickets") return { sql: `${alias}.created_by = ?`, params: [user.id] };
   // Assigned to me, created by me, or (managers) assigned to anyone in my team.
   return {
     sql: `(${alias}.${def.ownerField} = ? OR ${alias}.created_by = ? OR ${alias}.${def.ownerField} IN (${TEAM_SQL}))`,
@@ -56,11 +59,15 @@ export function inMyTeam(user: SessionUser, ownerId: unknown) {
 }
 
 export function canCreate(def: ResourceDef, user: SessionUser) {
+  // Anyone who can open Support tickets may raise one, even with a view-only role.
+  if (def.key === "tickets") return level(def, user) !== "none";
   if (level(def, user) === "none" || level(def, user) === "view") return false;
   return def.managePerm ? can(user, def.managePerm) : can(user, "records.write");
 }
 
 export function canEdit(def: ResourceDef, user: SessionUser, row: Row) {
+  // A ticket: the person who raised it, and Super Admins.
+  if (def.key === "tickets") return level(def, user) !== "none" && (user.role === "SUPER_ADMIN" || row.created_by === user.id);
   if (level(def, user) === "none" || level(def, user) === "view") return false;
   if (def.managePerm) return can(user, def.managePerm);
   if (!can(user, "records.write")) return false;
@@ -416,7 +423,7 @@ export function insertRecord(
   applyRules(def, data, null, id);
   return tx(() => {
     if (def.numberEntity && def.numberField) data[def.numberField] = nextNumber(def.numberEntity);
-    const row = { id, ...data, ...(def.ownerField ? { created_by: user.id } : {}), ...extra };
+    const row = { id, ...data, ...(def.ownerField || def.key === "tickets" ? { created_by: user.id } : {}), ...extra };
     const cols = Object.keys(row);
     run(
       `INSERT INTO ${def.table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,

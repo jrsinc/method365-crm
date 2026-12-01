@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireModule } from "@/lib/auth/dal";
 import { all, get } from "@/lib/db";
 import { dateTime, relative } from "@/lib/format";

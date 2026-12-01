@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireSuperAdmin } from "@/lib/auth/dal";
 import { RoleSelect } from "@/components/role-select";
 import { all } from "@/lib/db";

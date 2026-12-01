@@ -1,7 +1,7 @@
 import { moduleLevel } from "@/lib/roles";
 import { ownerSql, scopeFor } from "@/lib/analytics";
 import { seesAll } from "@/lib/records";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, can } from "@/lib/auth/dal";
 import { all } from "@/lib/db";
 import { userOptions } from "@/lib/records";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/dal";
 import { APP_NAME, PROVIDED_BY } from "@/lib/config";
 import { roleLabel } from "@/lib/roles";
@@ -69,7 +69,9 @@ const SECTIONS: Section[] = [
       <>When two-factor sign-in is on, enter the code from the email. You can turn two-factor <strong>on</strong> in your profile, but only an administrator can turn it off.</>,
       <>Use the sidebar to move between modules (collapse it with the panel icon at the bottom). <kbd className="rounded border border-line px-1 text-xs">Ctrl K</kbd> searches, <strong>+</strong> in the top bar creates any record, and the bell shows your notifications.</>,
       <><strong>Every change asks for your password</strong>: edit forms, stage and status buttons, ticking a task done, moving a card, product and quote lines, converting a lead and every admin setting. A wrong password changes nothing and is logged.</>,
-      <>Every dropdown has <strong>+ Add new …</strong> at the bottom to add a record (company, contact, supplier, product…) or a new option for everyone (industry, source…).</>,
+      <>Every dropdown can be <strong>typed in</strong>: click it and start typing, and only the matching options are listed. When what you typed isn&apos;t there, pick <strong>+ Create &ldquo;…&rdquo;</strong> to add it (a company, contact, supplier, product, or a new option for everyone such as an industry).</>,
+      <>On a record page, <strong>Minimise »</strong> at the top of the right-hand panel (tasks, activity, record info) folds it into a slim bar so the record uses the full width. <strong>« Show</strong> brings it back; your choice is remembered on that computer.</>,
+      <>A thin bar at the very top of the window shows that the next page is loading.</>,
     ],
     flow: (
       <Flow title="Signing in"
@@ -84,11 +86,13 @@ const SECTIONS: Section[] = [
     id: "visibility", icon: "shield", title: "Who sees which records",
     intro: "You see the work that's yours. Managers also see their team's. Super Admins see everything.",
     steps: [
-      <><strong>Everyone</strong> sees the leads, accounts, contacts, opportunities, quotes, cases, tasks and activities that are <strong>assigned to them</strong> or that <strong>they created</strong>.</>,
+      <><strong>Everyone</strong> sees the leads, contacts, opportunities, quotes, sales and purchase orders, cases, tasks and activities that are <strong>assigned to them</strong> or that <strong>they created</strong>.</>,
+      <><strong>Accounts</strong>: everyone sees the whole company list. Only the owner, the person who created it and their managers can edit an account.</>,
       <><strong>Managers</strong> also see everything assigned to anyone who reports to them in the <L href="/organogram">Organogram</L>, directly or further down.</>,
       <><strong>Super Admins</strong> see all records. A Super Admin can also give a role <em>See every record</em> on Access roles.</>,
       <>Home, Analytics, Reports, Forecast and the Calendar follow the same rule, so your numbers only include the records you can see.</>,
       <>Product Master, price books, suppliers and approvals are shared by everyone who has access to that module.</>,
+      <><strong>Support tickets</strong>: you see the tickets you raised; Super Admins see all of them.</>,
     ],
     flow: (
       <Flow title="Can I see this record?"
@@ -101,8 +105,9 @@ const SECTIONS: Section[] = [
     intro: "Who reports to whom, who checks your edits, and what each role can open.",
     steps: [
       <><L href="/organogram">Organogram</L> shows the reporting tree. Super Admins click a person to see their details and change who they report to, their job title and department.</>,
-      <>Every edit is saved straight away and sent to the editor&apos;s manager (Super Admins when someone has no manager; account edits also go to every sales manager).</>,
+      <>Every edit is saved straight away and sent to the editor&apos;s manager (Super Admins when someone has no manager; account edits also go to every sales manager). The editor simply sees the change saved; there&apos;s no &ldquo;pending&rdquo; on their screen.</>,
       <>In <L href="/change-reviews">Edit reviews</L> the manager sees each field&apos;s old and new value and can <strong>Accept</strong> or <strong>Revoke edit</strong>. Revoking puts the old values back. The editor is told either way.</>,
+      <>Managers can narrow the list with <strong>Edited by</strong> (one person), tick several edits (or <strong>Select all</strong>) and use <strong>Accept selected</strong> or <strong>Revoke selected</strong> with one password.</>,
       <><L href="/access">Access roles</L> is for Super Admins only: create roles, tick their permissions, and set each module to No access, View only, View &amp; edit, or Full.</>,
       <>When adding or editing a user, a Super Admin can pick <strong>＋ Create a new role…</strong> at the bottom of the Access role dropdown. After saving the new role you&apos;re taken back with it selected.</>,
     ],
@@ -145,7 +150,8 @@ const SECTIONS: Section[] = [
     steps: [
       <>Move it through the stages with the stage bar: Lead Generated → Discovery → Qualified → Proposal Sent → Negotiation → Verbal Approval → Won / Lost. Probability follows the stage.</>,
       <>Opportunities above the approval limit need a sales manager&apos;s sign-off; one is raised automatically in <L href="/approvals">Approvals</L>.</>,
-      <>Under <strong>What the customer asked for</strong>, add product lines from the Product Master. Not in the list? <strong>Add … as a new product</strong>.</>,
+      <>Under <strong>What the customer asked for</strong>, set the quantity and price, then type the product&apos;s name, NDC or Material ID and pick it: it&apos;s added straight away. Not in the list? <strong>+ Add &ldquo;…&rdquo; as a new product</strong>. Each line shows the pack weight and size, and the total shows the total weight.</>,
+      <>A product added to the opportunity is also added to the opportunity&apos;s <strong>Draft</strong> quotes (quotes already sent aren&apos;t changed).</>,
       <>Use <strong>Ask suppliers</strong> on a line (or <strong>Ask more suppliers</strong> on a sourcing request) to ask <strong>several suppliers about one product</strong> at once: tick the suppliers, add CC / BCC if needed, and each supplier gets its own <L href="/sourcing">Sourcing</L> request and its own email draft, so you can compare offers side by side.</>,
       <>On a sourcing request, the <strong>Supplier inquiry email</strong> is ready to edit: To, CC, BCC, subject and message. <strong>Save draft in Outlook</strong> puts it in your Outlook Drafts; open it from the CRM&apos;s <L href="/outlook?f=drafts">Outlook → Drafts</L> to change and <strong>Send</strong> it. Sending marks the request as Sent.</>,
       <>Set the forecast category (Pipeline, Best Case, Commit, Omitted) so the <L href="/forecast">Forecast</L> is right. Use <L href="/pipeline">Board view</L> to drag deals between stages.</>,
@@ -155,10 +161,11 @@ const SECTIONS: Section[] = [
     id: "quotes", icon: "quote", title: "Quotes",
     intro: "Quotes are what you send the customer.",
     steps: [
-      <>Create a quote from the opportunity, then add line items from the Product Master. Picking the account narrows the opportunity and contact lists.</>,
+      <>Create a quote with <strong>New quote</strong> on the opportunity: it starts with the opportunity&apos;s products already filled in. Add more by typing a product&apos;s name, NDC or Material ID; if it isn&apos;t in the Product Master, <strong>+ Add &ldquo;…&rdquo; as a new line</strong> adds a custom line.</>,
       <>Bill to and Ship to use the account&apos;s default address unless you choose Custom (or Same as bill to).</>,
       <>A discount above the limit needs a manager&apos;s approval before the quote can move past Submitted.</>,
-      <>Use <strong>Email to customer</strong> to send it with the PDF attached, or <strong>PDF</strong> to download it. The PDF is an image, so its text can&apos;t be copied. It shows your company&apos;s logo and details, and the footer ends with &ldquo;Powered by Method365&rdquo;.</>,
+      <>Use <strong>Email to customer</strong> to send it with the PDF attached, or <strong>PDF</strong> to download it. The email subject includes the opportunity ID, so replies can be matched to the deal. The PDF is an image, so its text can&apos;t be copied. It shows your company&apos;s logo and details, and the footer ends with &ldquo;Powered by Method365&rdquo;.</>,
+      <>When the quote is <strong>Won</strong> or <strong>Accepted</strong>, click <strong>Create sales order</strong> (see Sales and purchase orders below).</>,
       <><L href="/pricing">Pricing</L> holds price books, customer contracts (a contract price beats the price book) and margin floors.</>,
     ],
     flow: (
@@ -167,6 +174,43 @@ const SECTIONS: Section[] = [
           { label: "Issued", note: "Print / PDF" }, { label: "Pending feedback" }, { label: "Accepted → Won", kind: "end" }]}
         branches={[{ from: "Discount OK", to: "Waits for a manager's approval in Approvals." }]} />
     ),
+  },
+  {
+    id: "products", icon: "box", title: "Product Master",
+    intro: "Every product you sell, with its numbers, prices and storage needs.",
+    steps: [
+      <>Each product gets a <strong>Material ID</strong> automatically (MAT-00001…). The <strong>NDC / DIN number</strong> must be unique: the same number with or without dashes counts as a duplicate.</>,
+      <><strong>Fill in from the official register</strong> on the product form: choose USA (FDA NDC Directory), Canada (Health Canada) or EU (EMA), type the NDC / DIN or the product name and click <strong>Look up</strong>. The title, NDC / DIN, manufacturer, dosage form, pack size and description are filled in; check them and add lot, expiry and prices.</>,
+      <><strong>Copy product</strong> (asks for your password) opens a new product with every detail except the NDC / DIN number.</>,
+      <>Each product has a <strong>Sales price</strong> (what the customer pays) and a <strong>Supplier price</strong> (what you pay). <L href="/pricing/products">Sales &amp; supplier prices</L> sets both for all products at once and shows the margin and each product&apos;s best supplier quote.</>,
+      <>Also on each product: <strong>Temp. requirement</strong> (e.g. Refrigerated 2–8 °C), <strong>Weight (kg)</strong> and <strong>Length / Width / Height (cm)</strong> of one pack. They show as columns in the product list.</>,
+    ],
+  },
+  {
+    id: "orders", icon: "truck", title: "Sales and purchase orders",
+    intro: "From a won quote to the customer's sales order and your purchase orders to suppliers.",
+    steps: [
+      <>On a <strong>Won</strong> or <strong>Accepted</strong> quote click <strong>Create sales order</strong>. A <L href="/sales-orders">Sales order</L> (SO-00001…) is made with the quote&apos;s lines, prices, addresses and terms. Add the customer&apos;s PO number, ship date and status on the sales order.</>,
+      <>On the sales order, under <strong>Create a purchase order</strong>, choose the supplier, tick the lines to order and confirm. A Draft <L href="/purchase-orders">Purchase order</L> (PO-00001…) is made at that supplier&apos;s current prices (Supplier prices), else the product&apos;s supplier price. Lines without a price show &ldquo;No price&rdquo;: enter the cost and <strong>Save lines</strong>.</>,
+      <>Both have a <strong>PDF</strong> with your company branding. On a purchase order, <strong>Email to supplier</strong> saves an Outlook draft with the PO table and PDF; the subject includes the PO number and the opportunity ID. The PO then shows as Sent.</>,
+      <>Order lines are the order&apos;s own copy: changing the quote or product later doesn&apos;t change them. Edit them on the order and <strong>Save lines</strong> (asks for your password).</>,
+      <>The opportunity, account, quote and supplier pages list their sales and purchase orders.</>,
+    ],
+    flow: (
+      <Flow title="Won quote to supplier order"
+        nodes={[{ label: "Quote Won / Accepted", kind: "start" }, { label: "Create sales order", note: "SO-…" }, { label: "Pick supplier & lines" },
+          { label: "Purchase order", note: "PO-…, supplier prices" }, { label: "All lines priced", kind: "check" }, { label: "Email to supplier", note: "Outlook draft + PDF" }, { label: "Confirmed → Received", kind: "end" }]}
+        branches={[{ from: "All lines priced", to: "Enter the missing costs on the PO and Save lines." }]} />
+    ),
+  },
+  {
+    id: "tickets", icon: "lifebuoy", title: "Support tickets",
+    intro: "Something not working? Tell the administrators.",
+    steps: [
+      <>Click <L href="/tickets/new">Raise a ticket</L> (in the menu under Help). Give it a subject, category and priority, say where it happened (page or record) and what happened. Copy any error message.</>,
+      <>Every Super Admin is notified. They reply in the ticket&apos;s <strong>Conversation</strong>, assign it and set its status (New → In Progress → Waiting for user → Resolved → Closed).</>,
+      <>You&apos;re notified of every reply and change, and can reply on the ticket yourself. You only see your own tickets.</>,
+    ],
   },
   {
     id: "tasks", icon: "check", title: "Tasks",
@@ -202,6 +246,7 @@ const SECTIONS: Section[] = [
       <>On a message: <strong>Reply</strong>, <strong>Reply all</strong>, <strong>Forward</strong>, <strong>Flag</strong>, <strong>Pin</strong>, <strong>Mark read / unread</strong>, <strong>Move to</strong> another folder, or <strong>Delete</strong> (moves it to Deleted Items).</>,
       <>Drafts open as an editable email (To, CC, BCC, subject, message) with <strong>Send</strong>, <strong>Save draft</strong> and <strong>Discard draft</strong>.</>,
       <>From the thread: <strong>Log email</strong> on a record, <strong>Create lead</strong>, <strong>Create contact</strong>, <strong>Raise case</strong> or create a <strong>Follow-up task</strong>.</>,
+      <><strong>Create opportunity</strong> opens a <strong>draft</strong> opportunity filled in from the email. Nothing is created until you press <strong>Create opportunity</strong>; then the email goes on its timeline. <strong>Cancel</strong> creates nothing.</>,
       <><strong>Inside Outlook itself:</strong> once your administrator installs the <strong>Method365 CRM</strong> add-in, click it on the Outlook ribbon. While reading an email it shows the sender&apos;s CRM records and lets you log the email or create an opportunity, lead, contact, account, case or task; while writing one it adds a product table, a quote PDF or your CRM signature. Sign in once with your CRM email and password.</>,
     ],
     tip: <>If the page says &ldquo;Not configured&rdquo;, an administrator still needs to register the app with Microsoft 365.</>,
@@ -233,7 +278,8 @@ const SECTIONS: Section[] = [
       <><L href="/import">Import</L> accounts, contacts, leads and products from CSV; <L href="/migration">Migration</L> tracks larger loads from an old system.</>,
       <><L href="/audit-logs">Audit Logs</L> record every sign-in, change, refused delete, export and failed password check. The log can&apos;t be changed or deleted.</>,
       <><strong>Super Admins only:</strong> <L href="/access">Access roles</L>, <L href="/branding">Company branding</L> (your company logo and details on the menu, sign-in page, emails and documents) and <L href="/backup">Backup &amp; restore</L> (daily automatic backups, download, restore).</>,
-      <>Nobody can delete records, whatever their role, so the history is always complete.</>,
+      <><strong>Super Admins</strong> can <strong>Deactivate</strong> a record (hidden from lists and dropdowns, kept, can be reactivated) or <strong>Delete</strong> it permanently, which needs a <strong>reason</strong> and the password. A copy and the reason are kept in <L href="/admin/deleted">Deleted records</L>. A record that other records still use can&apos;t be deleted; deactivate it instead. Everyone else changes the status instead.</>,
+      <>The website&apos;s product search page sends quote requests to the CRM&apos;s <strong>Website quote requests</strong> web form: each one arrives as a new lead and its owner is notified.</>,
     ],
   },
 ];
@@ -250,7 +296,8 @@ export default async function Guide() {
       <Card className="mb-5" title="The sales workflow">
         <Flow title="From first contact to closed deal"
           nodes={[{ label: "Capture lead", kind: "start" }, { label: "Spam check" }, { label: "Qualify" }, { label: "Convert" }, { label: "Opportunity" },
-            { label: "Product lines & sourcing" }, { label: "Quote" }, { label: "Approval", kind: "check", note: "large deal or discount" }, { label: "Won / Lost", kind: "end" }]}
+            { label: "Product lines & sourcing" }, { label: "Quote" }, { label: "Approval", kind: "check", note: "large deal or discount" }, { label: "Won" },
+            { label: "Sales order" }, { label: "Purchase orders", kind: "end" }]}
           branches={[{ from: "Approval", to: "The manager is asked in Approvals; the deal or quote waits until they decide." }]} />
         <p className="mt-3 text-xs text-ink-3">
           Colours: <span className="rounded bg-accent px-1.5 text-accent-ink">start</span>{" "}

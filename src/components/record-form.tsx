@@ -374,7 +374,7 @@ export function RecordForm({
             case "user":
               control = (
                 <Select {...common} defaultValue={v(f.name)} disabled={!canAssign}>
-                  <option value="">{canAssign ? "— Me —" : "Me"}</option>
+                  <option value="">{f.name !== "owner_id" ? "— Not assigned —" : canAssign ? "— Me —" : "Me"}</option>
                   {options.users.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                 </Select>
               );

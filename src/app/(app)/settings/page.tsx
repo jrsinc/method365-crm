@@ -1,6 +1,6 @@
 import { confirmEdit } from "@/lib/auth/reauth";
 import { discountLimit } from "@/lib/discounts";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser, can } from "@/lib/auth/dal";

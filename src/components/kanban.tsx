@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { quickUpdate } from "@/lib/actions/records";
 import { cx } from "./ui";

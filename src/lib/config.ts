@@ -64,6 +64,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[] | "*"> = {
 export const CREATED_BY_TABLES: Record<string, string> = {
   leads: "leads", contacts: "contacts", accounts: "accounts", deals: "opportunities", quotes: "quotes",
   activities: "activities", cases: "cases", campaigns: "campaigns", sourcing_requests: "sourcing", documents: "documents",
+  sales_orders: "sales-orders", purchase_orders: "purchase-orders",
 };
 
 /** The Method365 system account (seeded administrator). It's masked: hidden from people lists, "System" in logs. */
@@ -92,6 +93,9 @@ export const CONTACT_TYPES = ["Existing customer", "New lead", "Prospect", "Supp
 
 export const CASE_TYPES = ["Service Request", "Complaint", "Information Request", "Follow-Up", "Quality Issue", "Technical"];
 export const CASE_PRIORITIES = ["Low", "Medium", "High", "Urgent"];
+/** Support tickets: a user reports a problem with the CRM to the Super Admins. */
+export const TICKET_CATEGORIES = ["Problem / error", "Access / sign-in", "Wrong or missing data", "Outlook / email", "Feature request", "Question", "Other"];
+export const TICKET_STATUSES = ["New", "In Progress", "Waiting for user", "Resolved", "Closed"];
 export const CASE_STATUSES = ["New", "In Progress", "Awaiting Customer", "Awaiting Third Party", "Resolved", "Closed", "Cancelled"];
 export const CAMPAIGN_TYPES = ["Conference", "Outreach", "Email Program", "Referral", "Webinar", "Paid Advertising", "Other"];
 export const CAMPAIGN_STATUSES = ["Planned", "Active", "Paused", "Completed", "Cancelled"];
@@ -130,5 +134,7 @@ export const NEXT_STEPS = [
   "Send quote", "Send proposal", "Send samples", "Follow-up call", "Schedule meeting", "Schedule demo",
   "Pricing review", "Negotiate terms", "Legal review", "Await purchase order", "Close the deal",
 ];
+export const SALES_ORDER_STATUSES = ["Draft", "Confirmed", "Partially shipped", "Shipped", "Invoiced", "Closed", "Cancelled"];
+export const PURCHASE_ORDER_STATUSES = ["Draft", "Sent", "Confirmed", "Partially received", "Received", "Cancelled"];
 export const QUOTE_STATUSES = ["Draft", "Submitted", "Approved", "Issued", "Pending Feedback", "Accepted", "Won", "Rejected", "Expired", "Withdrawn"];
 export const WEB_FORM_FIELDS = ["first_name", "last_name", "email", "phone", "company", "title", "message"];

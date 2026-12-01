@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { all, get, type Params } from "@/lib/db";
 import { RESOURCES } from "@/lib/resources";

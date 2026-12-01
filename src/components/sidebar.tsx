@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cx } from "./ui";
@@ -9,7 +9,7 @@ import { PROVIDED_BY } from "@/lib/config";
 type Perms = { reports: boolean; bulk: boolean; forms: boolean; admin: boolean; products: boolean; superAdmin: boolean; reviews?: boolean };
 type Item = { href: string; label: string; icon: string; show?: boolean; match?: string[]; badge?: number };
 
-export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendingReviews = 0, company }: {
+export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendingReviews = 0, openTickets = 0, company }: {
   perms: Perms; appName: string; version: string; envLabel: string;
   /** The customer company's name and logo URL, when set. */
   company?: { name: string; logo: string | null };
@@ -17,6 +17,8 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
   hidden?: string[];
   /** Edits waiting for this user's review. */
   pendingReviews?: number;
+  /** Super Admins: support tickets not yet picked up (status New). */
+  openTickets?: number;
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -53,6 +55,8 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
       items: [
         { href: "/opportunities", label: "Opportunities", icon: "target", match: ["/opportunities", "/pipeline"] },
         { href: "/quotes", label: "Quotes", icon: "quote" },
+        { href: "/sales-orders", label: "Sales orders", icon: "truck" },
+        { href: "/purchase-orders", label: "Purchase orders", icon: "box" },
         { href: "/pricing", label: "Pricing", icon: "tag", match: ["/pricing", "/price-books", "/price-entries", "/contracts", "/margin-floors"] },
         { href: "/catalogue", label: "Product Master", icon: "box" },
         { href: "/cases", label: "Cases", icon: "lifebuoy" },
@@ -96,7 +100,10 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     },
     {
       title: "Help",
-      items: [{ href: "/guide", label: "User guide", icon: "help" }],
+      items: [
+        { href: "/guide", label: "User guide", icon: "help" },
+        { href: "/tickets", label: perms.superAdmin ? "Support tickets" : "Raise a ticket", icon: "lifebuoy", badge: openTickets },
+      ],
     },
   ];
 

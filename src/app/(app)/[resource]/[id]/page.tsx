@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { moduleOf } from "@/lib/roles";
 import { getResource, RESOURCES, type ResourceDef } from "@/lib/resources";
@@ -8,6 +8,11 @@ import { date, money, money2 } from "@/lib/format";
 import { linkExistingQuote } from "@/lib/actions/deal-lines";
 import { copyProduct, deleteRecord, quickUpdateForm, saveRecord, setDeactivated } from "@/lib/actions/records";
 import { RecordLayout } from "@/components/record-layout";
+import { replyToTicket } from "@/lib/actions/tickets";
+import { createPurchaseOrder, draftPurchaseOrderEmail } from "@/lib/actions/orders";
+import { orderLines, type OrderKind } from "@/lib/orders";
+import { purchaseOrderEmailTable } from "@/lib/order-mail";
+import { OrderLines } from "@/components/order-lines";
 import { PasswordForm } from "@/components/password-prompt";
 import { convertLead, createSalesOrder, decideDiscount } from "@/lib/actions/sales";
 import { discountDeciders, discountLimit } from "@/lib/discounts";
@@ -72,6 +77,8 @@ export default async function DetailPage({ params, searchParams }: { params: Pro
           <>
             {def.key === "quotes" && <LinkButton href="#email">Email to customer</LinkButton>}
             {def.key === "quotes" && <LinkButton href={`/print/quotes/${id}`} target="_blank">PDF</LinkButton>}
+            {def.key === "purchase-orders" && <LinkButton href="#email">Email to supplier</LinkButton>}
+            {(def.key === "sales-orders" || def.key === "purchase-orders") && <LinkButton href={`/print/${def.key}/${id}`} target="_blank">PDF</LinkButton>}
             {def.key === "catalogue" && canCreate(def, user) && (
               <form action={copyProduct.bind(null, id)} data-confirm-password={`Enter your password to copy "${String(row.__title)}" into a new product.`}>
                 <button type="submit" className="inline-flex h-9 items-center rounded-md border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2" title="New product with the same details, except the NDC / DIN number">Copy product</button>
@@ -126,6 +133,10 @@ export default async function DetailPage({ params, searchParams }: { params: Pro
           {def.key === "quotes" && <QuoteSection row={row} editable={editable} />}
           {def.key === "quotes" && <QuoteEmailCard row={row} user={user} />}
           {def.key === "forms" && <FormEmbed row={row} />}
+          {def.key === "tickets" && <TicketThread row={row} user={user} />}
+          {(def.key === "sales-orders" || def.key === "purchase-orders") && <OrderSection kind={def.key} row={row} editable={editable} />}
+          {def.key === "sales-orders" && <CreatePurchaseOrderCard row={row} user={user} />}
+          {def.key === "purchase-orders" && <PurchaseOrderEmailCard row={row} user={user} />}
           {def.key === "activities" && row.body_html ? (
             <Card title="Email as in Outlook"><EmailFrame html={String(row.body_html)} /></Card>
           ) : null}
@@ -175,6 +186,140 @@ function AdminRecordActions({ def, id, title, deactivated }: { def: ResourceDef;
         </form>
       </div>
     </Card>
+  );
+}
+
+/** A sales or purchase order's lines (its own copy; changing the quote or product later doesn't change it). */
+function OrderSection({ kind, row, editable }: { kind: OrderKind; row: Row; editable: boolean }) {
+  const products = all<{ id: string; name: string; sku: string | null; number: string | null; material_id: string | null; material_id_type: string | null; active: number; unit_price: number; unit_cost: number | null; manufacturer: string | null; pack_size: string | null; uom: string | null }>(
+    "SELECT id, name, sku, number, material_id, material_id_type, active, unit_price, unit_cost, manufacturer, pack_size, uom FROM products ORDER BY name");
+  return (
+    <Card title={kind === "sales-orders" ? "Order lines" : "Products ordered from the supplier"} pad={false}>
+      <OrderLines
+        kind={kind} orderId={row.id as string} initial={orderLines(kind, row.id as string)} products={products}
+        currency={(row.currency as string) || baseCurrency().code} editable={editable}
+        totals={kind === "sales-orders"
+          ? { discountPct: Number(row.discount_pct) || 0, taxPct: Number(row.tax_pct) || 0, handling: Number(row.handling_charge) || 0 }
+          : { shipping: Number(row.shipping_cost) || 0 }}
+      />
+    </Card>
+  );
+}
+
+/** On a sales order: order the products from a supplier (a Draft PO at that supplier's prices). */
+function CreatePurchaseOrderCard({ row, user }: { row: Row; user: SessionUser }) {
+  if (!canCreate(RESOURCES["purchase-orders"], user)) return null;
+  const id = row.id as string;
+  const lines = orderLines("sales-orders", id);
+  const suppliers = all<{ id: string; name: string; n: number }>(
+    `SELECT s.id, s.name, (SELECT COUNT(DISTINCT sp.product_id) FROM supplier_prices sp JOIN sales_order_items i ON i.product_id = sp.product_id
+       WHERE sp.supplier_id = s.id AND i.sales_order_id = ?) n
+     FROM suppliers s WHERE s.deactivated_at IS NULL ORDER BY n DESC, s.name`, id);
+  if (!lines.length) return null;
+  return (
+    <div id="purchase" className="scroll-mt-20"><Card title="Create a purchase order">
+      {suppliers.length === 0 ? (
+        <p className="text-sm text-ink-3">Add the supplier under Suppliers first, then come back here.</p>
+      ) : (
+        <form action={createPurchaseOrder.bind(null, id)} data-confirm-password="Enter your password to create the purchase order." className="space-y-3">
+          <div className="max-w-md">
+            <Label htmlFor="po_supplier" required>Supplier</Label>
+            <Select id="po_supplier" name="supplier_id" required defaultValue={suppliers[0].id}>
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}{s.n ? ` (has prices for ${s.n} of these products)` : ""}</option>)}
+            </Select>
+          </div>
+          <fieldset className="space-y-1">
+            <legend className="mb-1 text-sm font-medium">Lines to order</legend>
+            {lines.map((l) => (
+              <label key={l.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="lines" value={l.id} defaultChecked className="h-4 w-4 accent-[var(--accent)]" />
+                <span>{l.description} <span className="text-ink-3">· {l.quantity} pack{l.quantity === 1 ? "" : "s"}{l.material_id ? ` · ${l.material_id}` : ""}</span></span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-xs text-ink-3">Prices come from the supplier&apos;s current price for each product (Supplier prices), else the product&apos;s supplier price. The PO starts as a Draft; check it, then email it to the supplier.</p>
+          <Submit>Create purchase order</Submit>
+        </form>
+      )}
+    </Card></div>
+  );
+}
+
+/** On a purchase order: the email to the supplier, as a draft in the user's Outlook with the PO PDF. */
+function PurchaseOrderEmailCard({ row, user }: { row: Row; user: SessionUser }) {
+  const id = row.id as string;
+  const sup = row.supplier_id ? get<{ name: string; email: string | null; contact_name: string | null }>("SELECT name, email, contact_name FROM suppliers WHERE id = ?", row.supplier_id as string) : undefined;
+  const opp = row.deal_id ? get<{ number: string | null }>("SELECT number FROM deals WHERE id = ?", row.deal_id as string)?.number ?? null : null;
+  const brand = getBranding();
+  const company = brand.company_name || APP_NAME;
+  const number = String(row.number ?? "");
+  const body = [
+    `Dear ${sup?.contact_name?.split(/\s+/)[0] || "Sir/Madam"},`,
+    "",
+    `Please find our purchase order ${number} below${row.expected_date ? `, for delivery by ${date(row.expected_date)}` : ""}. The PO is attached as PDF.`,
+    "",
+    "[Product table]",
+    "",
+    "Please confirm the order, the prices and the expected dispatch date, with lot numbers and expiry dates where known.",
+    "",
+    "Kind regards,",
+    user.name,
+  ].join("\n");
+  return (
+    <div id="email" className="scroll-mt-20"><Card title="Email to supplier">
+      <QuoteEmailForm
+        quoteId={id}
+        action={draftPurchaseOrderEmail.bind(null, id)}
+        to={sup?.email || ""}
+        subject={`Purchase order ${number}${opp ? ` | ${opp}` : ""} from ${company}`}
+        body={body}
+        tableHtml={purchaseOrderEmailTable(row)}
+        canDraft={!!outlookConnection(user.id) && mailActionsEnabled(user.id)}
+        pdfUrl={`/print/purchase-orders/${id}`}
+        docLabel="purchase order"
+        toPlaceholder="supplier@company.com"
+      />
+    </Card></div>
+  );
+}
+
+/** A support ticket's conversation: replies between the person who raised it and the Super Admins. */
+function TicketThread({ row, user }: { row: Row; user: SessionUser }) {
+  const id = row.id as string;
+  const msgs = all<{ id: string; body: string; created_at: string; name: string | null; role: string | null; user_id: string | null }>(
+    `SELECT m.id, m.body, m.created_at, u.name, u.role, m.user_id FROM ticket_messages m LEFT JOIN users u ON u.id = m.user_id
+      WHERE m.ticket_id = ? ORDER BY m.created_at, m.rowid`, id);
+  const canReply = user.role === "SUPER_ADMIN" || row.created_by === user.id;
+  const closed = row.status === "Closed";
+  return (
+    <div id="conversation" className="scroll-mt-20"><Card title={`Conversation (${msgs.length})`} pad={false}>
+      {msgs.length === 0
+        ? <p className="px-4 py-4 text-sm text-ink-3">No replies yet. {user.role === "SUPER_ADMIN" ? "Reply below; the person who raised it is notified." : "A Super Admin will reply here, and you'll be notified."}</p>
+        : (
+          <ol className="divide-y divide-line">
+            {msgs.map((m) => {
+              const mine = m.user_id === user.id;
+              return (
+                <li key={m.id} className={cx("px-4 py-3 text-sm", m.role === "SUPER_ADMIN" && "bg-accent-soft/40")}>
+                  <p className="mb-1 flex flex-wrap items-baseline justify-between gap-2 text-xs text-ink-3">
+                    <span><strong className="text-ink">{mine ? "You" : m.name ?? "Someone"}</strong>{m.role === "SUPER_ADMIN" ? " · Support" : ""}</span>
+                    <span>{dateTime(m.created_at)}</span>
+                  </p>
+                  <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      {canReply && !closed && (
+        <form action={replyToTicket.bind(null, id)} className="space-y-2 border-t border-line p-4">
+          <Label htmlFor="t_reply">Reply</Label>
+          <Textarea id="t_reply" name="body" required rows={3} placeholder={user.role === "SUPER_ADMIN" ? "Answer, or ask for more details" : "Add details, or answer the Super Admin's question"} />
+          <Submit>Send reply</Submit>
+        </form>
+      )}
+      {closed && <p className="border-t border-line px-4 py-3 text-xs text-ink-3">This ticket is closed. Raise a new ticket if the problem comes back.</p>}
+    </Card></div>
   );
 }
 
@@ -324,7 +469,21 @@ function SourcingInquiryPanel({ row, user, draftId }: { row: Row; user: SessionU
 
 function SalesOrderPanel({ row, editable }: { row: Row; editable: boolean }) {
   const ready = ["Won", "Accepted"].includes(String(row.status));
-  const so = row.so_status as string | null;
+  const order = get<{ id: string; number: string | null; status: string; total: number; currency: string | null }>(
+    "SELECT id, number, status, total, currency FROM sales_orders WHERE quote_id = ? AND status <> 'Cancelled' ORDER BY created_at DESC LIMIT 1", row.id as string);
+  if (order) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent"><Icon name="truck" size={17} /></span>
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="font-medium">Sales order <Link href={`/sales-orders/${order.id}`} className="font-mono text-accent hover:underline">{order.number}</Link></span>{" "}
+          <Badge>{order.status}</Badge> <span className="text-ink-2">· {money2(order.total, order.currency || baseCurrency().code)}</span>
+        </p>
+        <LinkButton href={`/sales-orders/${order.id}#purchase`}>Create purchase order</LinkButton>
+      </div>
+    );
+  }
+  const so = (row.so_status as string | null) === "Created" ? null : (row.so_status as string | null);
   if (!ready && !so) return null;
   return (
     <div className={cx("flex flex-wrap items-center gap-3 rounded-lg border p-3", so === "Failed" ? "border-danger/40 bg-danger/5" : so ? "border-line bg-surface" : "border-good/40 bg-good/5")}>
@@ -342,7 +501,7 @@ function SalesOrderPanel({ row, editable }: { row: Row; editable: boolean }) {
           </>
         )}
       </div>
-      {editable && ready && (!so || so === "Failed") && (
+      {editable && ready && (!so || so === "Failed" || so === "Waiting for ERP") && (
         <form action={createSalesOrder.bind(null, row.id as string)} data-confirm-password="Enter your password to create the sales order.">
           <Submit variant="primary">{so === "Failed" ? "Try again" : "Create sales order"}</Submit>
         </form>
@@ -578,7 +737,8 @@ function OpportunityLines({ row, editable, user }: { row: Row; editable: boolean
   const id = row.id as string;
   const lines = all<{ id: string; product_id: string | null; description: string; quantity: number; target_price: number | null; status: string | null; sku: string | null } & GoodsInfo>(
     `SELECT l.id, l.product_id, l.description, l.quantity, l.target_price, p.status, p.sku, p.dosage_form, p.pack_size, p.material_id_type, p.material_id, p.manufacturer, p.hts_code, p.uom, p.remark,
-            COALESCE(l.lot_number, p.lot_number) AS lot_number, COALESCE(l.expiry, p.expiry) AS expiry
+            COALESCE(l.lot_number, p.lot_number) AS lot_number, COALESCE(l.expiry, p.expiry) AS expiry,
+            p.weight_kg, p.length_cm, p.width_cm, p.height_cm
        FROM deal_lines l LEFT JOIN products p ON p.id = l.product_id WHERE l.deal_id = ? ORDER BY l.position`, id);
   const products = all<{ id: string; name: string; sku: string | null; status: string; unit_price: number; lot_number: string | null; expiry: string | null; material_id: string | null; number: string | null }>(
     "SELECT id, name, sku, status, unit_price, lot_number, expiry, material_id, number FROM products ORDER BY name");
@@ -608,6 +768,8 @@ function QuoteEmailCard({ row, user }: { row: Row; user: SessionUser }) {
   const brand = getBranding();
   const company = brand.company_name || APP_NAME;
   const number = String(row.number ?? "");
+  // The opportunity ID goes in the subject so the customer's replies can be matched to the deal.
+  const opp = row.deal_id ? get<{ number: string | null }>("SELECT number FROM deals WHERE id = ?", row.deal_id as string)?.number ?? null : null;
   const cur = (row.currency as string) || baseCurrency().code;
   const lines = [
     `Dear ${contact?.first_name || "Sir/Madam"},`,
@@ -627,7 +789,7 @@ function QuoteEmailCard({ row, user }: { row: Row; user: SessionUser }) {
         quoteId={id}
         action={draftQuoteEmail.bind(null, id)}
         to={contact?.email || account?.email || ""}
-        subject={`Quote ${number} from ${company}`}
+        subject={`Quote ${number}${opp ? ` | ${opp}` : ""} from ${company}`}
         body={lines.join("\n")}
         tableHtml={quoteEmailTable(row, { accent: nameStyle(brand).color !== "#18181a" ? nameStyle(brand).color : undefined }).html}
         canDraft={!!outlookConnection(user.id) && mailActionsEnabled(user.id)}

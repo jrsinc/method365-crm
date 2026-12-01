@@ -19,6 +19,7 @@ import { writeQuoteItems } from "../quote-lines";
 import { recalcQuote } from "../records";
 import { notify } from "../notify";
 import { attachEmailLink } from "./mail";
+import { recalcOrder } from "../orders";
 
 /** Lets the password dialog tell the user straight away if they mistyped. The edit itself re-checks. */
 /** Product Master "Copy product": checks the password, then opens a new product filled from this one (without its NDC / DIN number). */
@@ -185,10 +186,13 @@ export async function saveRecord(key: ResourceKey, id: string | null, _prev: For
     if (!r.ok) return { errors: r.errors, values: original, error: r.error ?? "Please fix the highlighted fields." };
     savedId = r.id;
     if (key === "quotes") syncDiscountApproval(user, savedId);
+    // Discount, tax, handling or shipping may have changed.
+    if (key === "sales-orders" || key === "purchase-orders") recalcOrder(key, savedId);
     await savePicklists(def, user, pick.allow);
     const changed = Object.keys(data).filter((k) => String(before[k] ?? "") !== String(data[k] ?? ""));
-    const review = await logChange(user, def, before, getRecord(def, user, id));
+    const review = key === "tickets" ? null : await logChange(user, def, before, getRecord(def, user, id));
     await audit(user, "update", key, id, changed.length ? { fields: changed, review } : null);
+    if (key === "tickets" && changed.length) ticketChanged(user, before, data);
   } else {
     if (!canCreate(def, user)) return { error: "You don't have permission to create records here." };
     const extra: Record<string, string | null> = {};
@@ -220,6 +224,7 @@ export async function saveRecord(key: ResourceKey, id: string | null, _prev: For
     }
     await savePicklists(def, user, pick.allow);
     await audit(user, "create", key, savedId, lines ? { lines } : undefined);
+    if (key === "tickets") ticketRaised(user, savedId, data);
     // Started from an email (Outlook "Create opportunity"): the email goes on the new record's timeline now.
     const emailLink = String(fd.get("$email_link") ?? "");
     if (emailLink && RELATABLE.includes(key)) await attachEmailLink(emailLink, key, savedId);
@@ -229,6 +234,34 @@ export async function saveRecord(key: ResourceKey, id: string | null, _prev: For
 }
 
 /** Super Admin: permanently delete a record. Needs a reason and the password; a copy and the reason are kept. */
+/** A new support ticket: every Super Admin hears about it. */
+function ticketRaised(user: SessionUser, id: string, data: Record<string, unknown>) {
+  const t = get<{ number: string | null }>("SELECT number FROM tickets WHERE id = ?", id);
+  for (const a of all<{ id: string }>("SELECT id FROM users WHERE role = 'SUPER_ADMIN' AND active = 1 AND is_system = 0")) {
+    if (a.id === user.id) continue;
+    notify(a.id, `${user.name} raised ticket ${t?.number ?? ""}: ${String(data.subject ?? "")}`, `/tickets/${id}`,
+      { heading: "New support ticket", details: `${String(data.category ?? "")} · ${String(data.priority ?? "")}\n\n${String(data.description ?? "").slice(0, 1500)}` });
+  }
+}
+
+/** A ticket was changed: tell the person who raised it (when an admin changed it), or the admins (when they did). */
+function ticketChanged(user: SessionUser, before: Record<string, unknown>, data: Record<string, unknown>) {
+  const label = `ticket ${String(before.number ?? "")}: ${String(before.subject ?? "")}`;
+  const status = data.status != null && data.status !== before.status ? ` Status: ${String(data.status)}.` : "";
+  const href = `/tickets/${String(before.id)}`;
+  if (before.created_by && before.created_by !== user.id) {
+    notify(String(before.created_by), `${user.name} updated your ${label}.${status}`, href,
+      { heading: "Your support ticket was updated", details: String(data.resolution ?? before.resolution ?? "") || undefined });
+  } else {
+    const to = data.assigned_to ?? before.assigned_to;
+    const admins = to ? [String(to)] : all<{ id: string }>("SELECT id FROM users WHERE role = 'SUPER_ADMIN' AND active = 1 AND is_system = 0").map((a) => a.id);
+    for (const a of admins) if (a !== user.id) notify(a, `${user.name} updated ${label}.${status}`, href, { heading: "A support ticket was updated" });
+  }
+  if (data.assigned_to && data.assigned_to !== before.assigned_to && data.assigned_to !== user.id) {
+    notify(String(data.assigned_to), `${user.name} assigned you ${label}`, href, { heading: "A support ticket is yours" });
+  }
+}
+
 export async function deleteRecord(key: ResourceKey, id: string, fd: FormData) {
   const user = await requireUser();
   const def = getResource(key);

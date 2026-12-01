@@ -8,7 +8,8 @@ import { canEdit, getRecord, insertRecord } from "../records";
 import { audit } from "../audit";
 import { confirmEdit } from "../auth/reauth";
 import { all, get, run, tx } from "../db";
-import { sendSalesOrder, type SalesOrderPayload } from "../erp";
+import { erpConfigured, sendSalesOrder, type SalesOrderPayload } from "../erp";
+import { writeOrderLines } from "../orders";
 import { discountDeciders, discountNeedsApproval, syncDiscountApproval } from "../discounts";
 import { canReview } from "../reviews";
 import { LINE_GOODS_SQL, type GoodsInfo } from "../goods";
@@ -91,8 +92,8 @@ export async function convertLead(leadId: string, fd: FormData) {
 }
 
 /**
- * "Create sales order" on a Won/Accepted quote. Sends the order to the ERP when one is connected
- * (see lib/erp.ts); until then it's saved on the quote as "Waiting for ERP". Only once per quote.
+ * "Create sales order" on a Won/Accepted quote: a Sales Order in the CRM (SO-00001) with the quote's lines, prices,
+ * addresses and terms. When an ERP is connected (lib/erp.ts) the order is also sent there. Only once per quote.
  */
 export async function createSalesOrder(quoteId: string, fd: FormData) {
   const user = await requireUser();
@@ -100,7 +101,9 @@ export async function createSalesOrder(quoteId: string, fd: FormData) {
   const q = getRecord(RESOURCES.quotes, user, quoteId);
   if (!q || !canEdit(RESOURCES.quotes, user, q)) back("You can't create a sales order from this quote.");
   if (!["Won", "Accepted"].includes(String(q!.status))) back("A sales order can only be created when the quote is Won or Accepted.");
-  if (q!.so_status && q!.so_status !== "Failed") back("A sales order has already been requested for this quote.");
+  const existing = get<{ id: string; number: string | null }>("SELECT id, number FROM sales_orders WHERE quote_id = ? AND status <> 'Cancelled'", quoteId);
+  if (existing) redirect(`/sales-orders/${existing.id}?msg=${encodeURIComponent(`This quote already has sales order ${existing.number ?? ""}.`)}`);
+  if (q!.so_status && !["Failed", "Waiting for ERP"].includes(String(q!.so_status))) back("A sales order has already been requested for this quote.");
   if (discountNeedsApproval(q!) && user.role === "SUPER_ADMIN") syncDiscountApproval(user, quoteId, { approve: true });
   else if (discountNeedsApproval(q!)) back(`Not sent: the ${Number(q!.discount_pct)}% discount is waiting for manager approval.`);
   if (!(await confirmEdit(user, fd.get("$confirm_password"), "quotes", quoteId))) back("Not sent: that password isn't right.");
@@ -121,18 +124,36 @@ export async function createSalesOrder(quoteId: string, fd: FormData) {
     lines, requested_by: { id: user.id, name: user.name, email: user.email }, requested_at: now,
   };
 
-  const r = await sendSalesOrder(order);
-  const status = r.ok ? "Created" : r.error === "not-connected" ? "Waiting for ERP" : "Failed";
-  const message = r.ok ? null : r.error === "not-connected" ? "No ERP connected yet. The order is saved and will be sent once the ERP is connected." : r.error;
-  run("UPDATE quotes SET so_status = ?, so_number = ?, so_requested_at = ?, so_requested_by = ?, so_message = ?, updated_at = datetime('now') WHERE id = ?",
-    status, r.ok ? r.soNumber : null, now, user.id, message, quoteId);
+  // The sales order in the CRM, with its own copy of the quote's lines.
+  const so = insertRecord(RESOURCES["sales-orders"], user, {
+    account_id: (q!.account_id as string) ?? null, contact_id: (q!.contact_id as string) ?? null, deal_id: (q!.deal_id as string) ?? null,
+    quote_id: quoteId, status: "Confirmed", order_date: now.slice(0, 10), currency: (q!.currency as string) ?? null,
+    payment_terms: (q!.payment_terms as string) ?? null, incoterm: (q!.incoterm as string) ?? null,
+    bill_to: (q!.bill_to as string) ?? null, ship_to: (q!.ship_to as string) ?? null,
+    discount_pct: Number(q!.discount_pct) || 0, tax_pct: Number(q!.tax_pct) || 0, handling_charge: (q!.handling_charge as number) ?? null,
+    owner_id: (q!.owner_id as string) ?? user.id,
+  });
+  if (!so.ok) back(`Couldn't create the sales order: ${Object.values(so.errors ?? {})[0] ?? so.error ?? "unknown error"}`);
+  const soId = (so as { id: string }).id;
+  writeOrderLines("sales-orders", soId, lines.map((l) => ({ ...l, quantity: l.quantity, unit_price: l.unit_price })));
+  const soNumber = get<{ number: string }>("SELECT number FROM sales_orders WHERE id = ?", soId)?.number ?? null;
+
+  // Also to the ERP, when one is connected.
+  let erpNote = "";
+  if (erpConfigured()) {
+    const r = await sendSalesOrder(order);
+    if (r.ok) { run("UPDATE sales_orders SET erp_number = ? WHERE id = ?", r.soNumber, soId); erpNote = ` Sent to the ERP${r.soNumber ? ` as ${r.soNumber}` : ""}.`; }
+    else erpNote = ` The ERP didn't take it: ${r.error}`;
+  }
+  run("UPDATE quotes SET so_status = 'Created', so_number = ?, so_requested_at = ?, so_requested_by = ?, so_message = NULL, updated_at = datetime('now') WHERE id = ?",
+    soNumber, now, user.id, quoteId);
   insertRecord(RESOURCES.activities, user, {
-    type: "Note", subject: `Sales order ${r.ok ? "created" : "requested"} from ${q!.number ?? "quote"}`.slice(0, 300), occurred_at: now,
-    body: r.ok ? `ERP sales order ${r.soNumber ?? ""} created.` : message ?? "", owner_id: user.id,
+    type: "Note", subject: `Sales order ${soNumber ?? ""} created from ${q!.number ?? "quote"}`.slice(0, 300), occurred_at: now,
+    body: `Sales order ${soNumber ?? ""} with ${lines.length} line${lines.length === 1 ? "" : "s"}.${erpNote}`, owner_id: user.id,
   }, { related_type: "quotes", related_id: quoteId });
-  await audit(user, "quote.sales_order", "quotes", quoteId, { status, so_number: r.ok ? r.soNumber : null });
+  await audit(user, "quote.sales_order", "quotes", quoteId, { sales_order: soNumber, erp: erpNote || undefined });
   revalidatePath(`/quotes/${quoteId}`);
-  back(r.ok ? `Sales order ${r.soNumber ?? ""} created in the ERP.` : status === "Failed" ? `The ERP refused the order: ${message}` : "Sales order requested. It's waiting for the ERP connection.");
+  redirect(`/sales-orders/${soId}?msg=${encodeURIComponent(`Sales order ${soNumber ?? ""} created from quote ${q!.number ?? ""}.${erpNote} Next: create the purchase orders to your suppliers below.`)}`);
 }
 
 export type { QuoteItemInput } from "../quote-lines";

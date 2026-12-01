@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requirePerm } from "@/lib/auth/dal";
 import { REPORTS } from "@/lib/report-defs";
 import { Badge, PageHeader } from "@/components/ui";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Input, Label, Select } from "@/components/ui";
 import { RoleSelect } from "@/components/role-select";
 

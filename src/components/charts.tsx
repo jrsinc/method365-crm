@@ -4,7 +4,7 @@
  *
  * A datum with `href` is clickable (e.g. Analytics opens the records behind that bar).
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 
 type Datum = { label: string; value: number; note?: string; href?: string };

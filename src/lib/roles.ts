@@ -26,6 +26,8 @@ export const MODULES: ModuleDef[] = [
   { key: "leads", label: "Leads", group: "Customers", href: "/leads" },
   { key: "opportunities", label: "Opportunities", group: "Sales", href: "/opportunities" },
   { key: "quotes", label: "Quotes", group: "Sales", href: "/quotes" },
+  { key: "sales-orders", label: "Sales orders", group: "Sales", href: "/sales-orders" },
+  { key: "purchase-orders", label: "Purchase orders", group: "Sales", href: "/purchase-orders" },
   { key: "pricing", label: "Pricing", group: "Sales", href: "/pricing" },
   { key: "catalogue", label: "Product Master", group: "Sales", href: "/catalogue" },
   { key: "cases", label: "Cases", group: "Sales", href: "/cases" },
@@ -41,6 +43,7 @@ export const MODULES: ModuleDef[] = [
   { key: "import", label: "Import", group: "Admin", href: "/import" },
   { key: "organogram", label: "Organogram", group: "Team", href: "/organogram" },
   { key: "change-reviews", label: "Edit reviews", group: "Team", href: "/change-reviews" },
+  { key: "tickets", label: "Support tickets", group: "Team", href: "/tickets" },
 ];
 
 /** Which module a record type belongs to. */

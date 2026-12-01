@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+﻿import Link from "@/components/link";
 import { requirePerm } from "@/lib/auth/dal";
 import { all } from "@/lib/db";
 import { roleLabel } from "@/lib/roles";

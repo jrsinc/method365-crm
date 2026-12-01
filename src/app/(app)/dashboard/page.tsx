@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, can } from "@/lib/auth/dal";
 import { leadsBySource, ownerSql, pipelineByStage, scopeFor, wonByMonth } from "@/lib/analytics";
 import { all, get } from "@/lib/db";

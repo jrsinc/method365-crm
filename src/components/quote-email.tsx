@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRef, useState } from "react";
 import { Button, Input, Label, Notice, Textarea } from "./ui";
 import { Icon } from "./icons";
@@ -8,8 +8,10 @@ import { Icon } from "./icons";
  * Write the quote email to the customer. On submit the quote's PDF (an image PDF, text can't be copied) is made
  * from the print page in a hidden frame and sent along, and the email lands in the user's Outlook Drafts.
  */
-export function QuoteEmailForm({ quoteId, action, to, subject, body, tableHtml, canDraft }: {
+export function QuoteEmailForm({ quoteId, action, to, subject, body, tableHtml, canDraft, pdfUrl, docLabel = "quote", toPlaceholder = "customer@company.com" }: {
   quoteId: string; action: (fd: FormData) => Promise<void>; to: string; subject: string; body: string; tableHtml: string; canDraft: boolean;
+  /** Print page the PDF is made from (default: this quote's). */ pdfUrl?: string;
+  /** What the document is called in the labels: "quote", "purchase order". */ docLabel?: string; toPlaceholder?: string;
 }) {
   const [withTable, setWithTable] = useState(true);
   const form = useRef<HTMLFormElement>(null);
@@ -23,7 +25,7 @@ export function QuoteEmailForm({ quoteId, action, to, subject, body, tableHtml, 
     // On screen but invisible: browsers pause drawing in frames placed far off screen.
     frame.style.cssText = "position:fixed;left:0;top:0;width:900px;height:1200px;border:0;opacity:0;pointer-events:none;z-index:-1";
     frame.setAttribute("aria-hidden", "true");
-    frame.src = `/print/quotes/${encodeURIComponent(quoteId)}?pdf=1`;
+    frame.src = `${pdfUrl ?? `/print/quotes/${encodeURIComponent(quoteId)}`}?pdf=1`;
     const done = (fn: () => void) => { window.removeEventListener("message", on); clearTimeout(t); frame.remove(); fn(); };
     const on = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== "quote-pdf") return;
@@ -37,7 +39,7 @@ export function QuoteEmailForm({ quoteId, action, to, subject, body, tableHtml, 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     if (!attach || pdfField.current?.value) return; // second pass: the PDF is ready
     e.preventDefault();
-    setErr(""); setBusy("Making the quote PDF…");
+    setErr(""); setBusy(`Making the ${docLabel} PDF…`);
     try {
       const data = await makePdf();
       if (pdfField.current) pdfField.current.value = data;
@@ -49,13 +51,13 @@ export function QuoteEmailForm({ quoteId, action, to, subject, body, tableHtml, 
   };
 
   if (!canDraft) {
-    return <Notice tone="amber">Connect Outlook and allow drafts on the <Link href="/outlook" className="underline">Outlook page</Link> to email quotes from the CRM.</Notice>;
+    return <Notice tone="amber">Connect Outlook and allow drafts on the <Link href="/outlook" className="underline">Outlook page</Link> to email {docLabel}s from the CRM.</Notice>;
   }
   return (
     <form ref={form} action={action} onSubmit={submit} className="space-y-3">
       <input ref={pdfField} type="hidden" name="pdf" />
       <div className="grid gap-2 sm:grid-cols-[64px_1fr] sm:items-center">
-        <Label htmlFor="qe_to" required>To</Label><Input id="qe_to" name="to" defaultValue={to} placeholder="customer@company.com" required />
+        <Label htmlFor="qe_to" required>To</Label><Input id="qe_to" name="to" defaultValue={to} placeholder={toPlaceholder} required />
         <Label htmlFor="qe_cc">CC</Label><Input id="qe_cc" name="cc" placeholder="Optional; separate with commas" />
         <Label htmlFor="qe_bcc">BCC</Label><Input id="qe_bcc" name="bcc" placeholder="Optional; hidden from the customer" />
         <Label htmlFor="qe_subject">Subject</Label><Input id="qe_subject" name="subject" defaultValue={subject} />
@@ -74,7 +76,7 @@ export function QuoteEmailForm({ quoteId, action, to, subject, body, tableHtml, 
       )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="attach" value="1" checked={attach} onChange={(e) => setAttach(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
-        Attach the quote as PDF (an image PDF: the customer can read and print it, but not copy its text)
+        Attach the {docLabel} as PDF (an image PDF: it can be read and printed, but its text can&apos;t be copied)
       </label>
       {err && <Notice tone="red">{err}</Notice>}
       <div className="flex flex-wrap items-center gap-2">

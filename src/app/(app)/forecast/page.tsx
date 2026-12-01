@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { moduleLevel } from "@/lib/roles";
 import { confirmEdit } from "@/lib/auth/reauth";
-import Link from "next/link";
+import Link from "@/components/link";
 import { revalidatePath } from "next/cache";
 import { requireUser, can } from "@/lib/auth/dal";
 import { ownerSql, scopeFor } from "@/lib/analytics";

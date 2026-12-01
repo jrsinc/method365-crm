@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { canReview, getReview, isReviewer, listReviews, type Review } from "@/lib/reviews";
 import { decideReview, decideReviews } from "@/lib/actions/team";

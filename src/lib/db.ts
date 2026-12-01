@@ -273,6 +273,54 @@ CREATE TABLE IF NOT EXISTS cases (
   created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS sales_orders (
+  id TEXT PRIMARY KEY, number TEXT, quote_id TEXT REFERENCES quotes(id) ON DELETE SET NULL,
+  deal_id TEXT REFERENCES deals(id) ON DELETE SET NULL, account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  contact_id TEXT REFERENCES contacts(id) ON DELETE SET NULL, status TEXT NOT NULL DEFAULT 'Draft', order_date TEXT, customer_po TEXT,
+  currency TEXT, payment_terms TEXT, incoterm TEXT, bill_to TEXT, ship_to TEXT, expected_ship_date TEXT,
+  subtotal REAL NOT NULL DEFAULT 0, discount_pct REAL NOT NULL DEFAULT 0, tax_pct REAL NOT NULL DEFAULT 0, handling_charge REAL,
+  total REAL NOT NULL DEFAULT 0, erp_number TEXT, notes TEXT,
+  owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS sales_order_items (
+  id TEXT PRIMARY KEY, sales_order_id TEXT NOT NULL REFERENCES sales_orders(id) ON DELETE CASCADE,
+  product_id TEXT REFERENCES products(id) ON DELETE SET NULL, description TEXT NOT NULL,
+  material_id_type TEXT, material_id TEXT, manufacturer TEXT, pack_size TEXT, uom TEXT, lot_number TEXT, expiry TEXT,
+  quantity REAL NOT NULL DEFAULT 1, unit_price REAL NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  id TEXT PRIMARY KEY, number TEXT, supplier_id TEXT REFERENCES suppliers(id) ON DELETE SET NULL,
+  sales_order_id TEXT REFERENCES sales_orders(id) ON DELETE SET NULL, deal_id TEXT REFERENCES deals(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'Draft', order_date TEXT, expected_date TEXT, supplier_ref TEXT,
+  currency TEXT, payment_terms TEXT, incoterm TEXT, ship_to TEXT,
+  subtotal REAL NOT NULL DEFAULT 0, shipping_cost REAL, total REAL NOT NULL DEFAULT 0, notes TEXT, email_draft_id TEXT,
+  owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS purchase_order_items (
+  id TEXT PRIMARY KEY, purchase_order_id TEXT NOT NULL REFERENCES purchase_orders(id) ON DELETE CASCADE,
+  product_id TEXT REFERENCES products(id) ON DELETE SET NULL, description TEXT NOT NULL,
+  material_id_type TEXT, material_id TEXT, manufacturer TEXT, pack_size TEXT, uom TEXT, lot_number TEXT, expiry TEXT,
+  quantity REAL NOT NULL DEFAULT 1, unit_price REAL NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+  id TEXT PRIMARY KEY, number TEXT, subject TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'Problem / error',
+  priority TEXT NOT NULL DEFAULT 'Medium', status TEXT NOT NULL DEFAULT 'New', page_url TEXT, description TEXT, resolution TEXT,
+  assigned_to TEXT REFERENCES users(id) ON DELETE SET NULL, created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+  id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL, body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS campaigns (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'Outreach', status TEXT NOT NULL DEFAULT 'Planned',
   channel TEXT, start_date TEXT, end_date TEXT, budget REAL, actual_cost REAL, expected_leads INTEGER, description TEXT,
@@ -452,6 +500,15 @@ function migrate(db: DatabaseSync) {
   if (!cols("suppliers").includes("zip")) db.exec("ALTER TABLE suppliers ADD COLUMN zip TEXT");
   const pc2 = cols("products");
   for (const c of ["weight_g", "length_in", "width_in", "height_in"]) if (!pc2.includes(c)) db.exec(`ALTER TABLE products ADD COLUMN ${c} REAL`);
+  // Weight and dimensions in kg and cm (were grams and inches): convert once, keep the old columns untouched.
+  if (!pc2.includes("weight_kg")) {
+    for (const c of ["weight_kg", "length_cm", "width_cm", "height_cm"]) db.exec(`ALTER TABLE products ADD COLUMN ${c} REAL`);
+    db.exec(`UPDATE products SET
+      weight_kg = CASE WHEN weight_g IS NOT NULL THEN round(weight_g / 1000.0, 4) END,
+      length_cm = CASE WHEN length_in IS NOT NULL THEN round(length_in * 2.54, 2) END,
+      width_cm  = CASE WHEN width_in  IS NOT NULL THEN round(width_in  * 2.54, 2) END,
+      height_cm = CASE WHEN height_in IS NOT NULL THEN round(height_in * 2.54, 2) END`);
+  }
   // Storage / shipping temperature (Temp. requirement).
   if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");
   // Material ID: given automatically (MAT-00001…) and never repeated. Existing products get one in creation order.
@@ -544,6 +601,14 @@ function migrate(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS picklist_values (
     resource TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL, created_by TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (resource, field, value))`);
+  for (const [entity, prefix] of [["sales_orders", "SO-"], ["purchase_orders", "PO-"]]) {
+    if (!db.prepare("SELECT 1 FROM numbering WHERE entity = ?").get(entity)) {
+      db.prepare("INSERT INTO numbering (entity, prefix, next_number, padding) VALUES (?, ?, 1, 5)").run(entity, prefix);
+    }
+  }
+  if (!db.prepare("SELECT 1 FROM numbering WHERE entity = 'tickets'").get()) {
+    db.prepare("INSERT INTO numbering (entity, prefix, next_number, padding) VALUES ('tickets', 'TKT-', 1, 5)").run();
+  }
   if (!db.prepare("SELECT 1 FROM numbering WHERE entity = 'suppliers'").get()) {
     db.prepare("INSERT INTO numbering (entity, prefix, next_number, padding) VALUES ('suppliers', 'SUP-', 1, 5)").run();
   }

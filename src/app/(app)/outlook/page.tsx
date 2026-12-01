@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { moduleLevel } from "@/lib/roles";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireUser, can } from "@/lib/auth/dal";
 import { MS, connection, draftForEdit, listFolders, listMessages, mailActionsEnabled, matchSender, outlookConfigured, safeFolder, thread, type FolderNode, type MailFull, type MailSummary } from "@/lib/outlook";
 import { LocalTime, MailActions } from "@/components/mail-tools";
