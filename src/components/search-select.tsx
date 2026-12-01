@@ -1,7 +1,10 @@
 "use client";
 import { Children, isValidElement, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
-type Opt = { value: string; label: string; disabled: boolean; group: string | null };
+type Opt = { value: string; label: string; disabled: boolean; group: string | null; create?: string };
+
+/** The "+ Add new …" / "Other (type your own)…" choices (NEW_REF / OTHER_REF in resources.ts): picking one shows a box for the new name. */
+const CREATE_VALUES = new Set(["__new__", "__other__"]);
 
 const textOf = (n: ReactNode): string =>
   n == null || typeof n === "boolean" ? "" : typeof n === "string" || typeof n === "number" ? String(n)
@@ -23,6 +26,16 @@ function readOptions(children: ReactNode, group: string | null = null, out: Opt[
 
 const bare = (s: string) => s.toLowerCase().replace(/[\s\-./]/g, "");
 
+/** After "+ Create …" is picked, fill the new-name box the form shows next to this drop-down (name__new / name__other). */
+function fillNewName(select: HTMLSelectElement, text: string, tries = 10) {
+  const scope = select.closest("div.space-y-1\\.5") ?? select.form ?? document;
+  const box = scope.querySelector<HTMLInputElement>(`input[name="${CSS.escape(select.name)}__new"], input[name="${CSS.escape(select.name)}__other"]`);
+  if (!box) { if (tries > 0) setTimeout(() => fillNewName(select, text, tries - 1), 30); return; }
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(box, text);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.focus();
+}
+
 /**
  * A drop-down you can type in: click to see every option, or type to see only the ones that match
  * (arrow keys and Enter, or click). A hidden native <select> keeps the value, so forms, `required`,
@@ -43,12 +56,17 @@ export function SearchSelect({ className, children, id, value, defaultValue, onC
   const auto = useId();
   const listId = `${id ?? auto}-options`;
 
+  const createOpt = options.find((o) => CREATE_VALUES.has(o.value) && !o.disabled);
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return options;
     const b = bare(t);
-    return options.filter((o) => o.label.toLowerCase().includes(t) || (b && bare(o.label).includes(b)) || (o.group ?? "").toLowerCase().includes(t));
-  }, [options, q]);
+    const found = options.filter((o) => !CREATE_VALUES.has(o.value) &&
+      (o.label.toLowerCase().includes(t) || (b && bare(o.label).includes(b)) || (o.group ?? "").toLowerCase().includes(t)));
+    // Not in the list (no exact match): offer to create what was typed, when this drop-down allows adding.
+    const exact = found.some((o) => o.label.trim().toLowerCase() === t);
+    return createOpt && !exact ? [...found, { ...createOpt, group: null, create: q.trim(), label: `+ Create “${q.trim()}”` }] : found;
+  }, [options, q, createOpt]);
 
   const pick = (o: Opt) => {
     if (o.disabled) return;
@@ -57,6 +75,8 @@ export function SearchSelect({ className, children, id, value, defaultValue, onC
       // Set the real select and fire its change event, so React's onChange (and any form logic) runs as usual.
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(el, o.value);
       el.dispatchEvent(new Event("change", { bubbles: true }));
+      // "+ Create …": the form then shows its new-name box; put what was typed in it.
+      if (o.create) fillNewName(el, o.create);
     }
     setOpen(false);
     setQ("");
@@ -109,13 +129,14 @@ export function SearchSelect({ className, children, id, value, defaultValue, onC
                 role="option" aria-selected={o.value === current} aria-disabled={o.disabled}
                 onMouseDown={(e) => { e.preventDefault(); pick(o); }}
                 onMouseEnter={() => setHi(i)}
-                className={`truncate px-3 py-1.5 ${o.disabled ? "cursor-not-allowed text-ink-3" : "cursor-pointer"} ${i === hi ? "bg-surface-2" : ""} ${o.value === current ? "font-medium text-accent" : ""}`}
+                className={`truncate px-3 py-1.5 ${o.disabled ? "cursor-not-allowed text-ink-3" : "cursor-pointer"} ${i === hi ? "bg-surface-2" : ""} ${o.value === current || o.create ? "font-medium text-accent" : ""} ${o.create ? "border-t border-line" : ""}`}
               >
                 {o.label || " "}
               </div>
             </li>
           ))}
           {matches.length === 0 && <li className="px-3 py-2 text-ink-3">No match for “{q.trim()}”</li>}
+          {q.trim() && matches.length === 1 && matches[0].create && <li className="px-3 pb-2 text-xs text-ink-3">Not in the list yet. It&apos;s added when you save.</li>}
         </ul>
       )}
     </div>
