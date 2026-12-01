@@ -111,23 +111,46 @@ function fdaChoice(p: FdaProduct, pkg: FdaPackage | undefined): LookupChoice {
   };
 }
 
+/** Letters in what was typed: a product name rather than a number. */
+const isName = (s: string) => /[a-z]/i.test(s);
+
 export async function lookupNdc(input: string): Promise<LookupResult> {
-  const { packages, products } = ndcCandidates(input);
-  if (!packages.length && !products.length) return { ok: false, error: "Enter an NDC: 10 digits (with or without dashes, e.g. 0078-1021-84), 11 digits, or a product NDC like 0078-1021." };
-  const q = [...packages.map((n) => `packaging.package_ndc:"${n}"`), ...products.map((n) => `product_ndc:"${n}"`)].join("+");
+  const byName = isName(input);
+  const { packages, products } = byName ? { packages: [] as string[], products: [] as string[] } : ndcCandidates(input);
+  let q: string;
+  if (byName) {
+    // Brand or generic name (whole words); a single word also matches as a word start, e.g. "vijo" finds Vijoice.
+    const t = input.trim().replace(/["\\]/g, "").replace(/\s+/g, " ").slice(0, 80);
+    if (t.length < 3) return { ok: false, error: "Type at least 3 letters of the product name." };
+    const parts = [`brand_name:"${t}"`, `generic_name:"${t}"`];
+    if (/^[a-z0-9-]+$/i.test(t)) parts.push(`brand_name:${t.toLowerCase()}*`, `generic_name:${t.toLowerCase()}*`);
+    q = parts.map(encodeURIComponent).join("+");
+  } else {
+    if (!packages.length && !products.length) return { ok: false, error: "Enter an NDC (10 digits with or without dashes, e.g. 0078-1021-84, or 11 digits) or the product name." };
+    q = [...packages.map((n) => `packaging.package_ndc:"${n}"`), ...products.map((n) => `product_ndc:"${n}"`)].join("+");
+  }
   const key = process.env.OPENFDA_API_KEY?.trim();
-  const url = `https://api.fda.gov/drug/ndc.json?search=${q}&limit=10${key ? `&api_key=${encodeURIComponent(key)}` : ""}`;
+  const url = `https://api.fda.gov/drug/ndc.json?search=${q}&limit=${byName ? 100 : 10}${key ? `&api_key=${encodeURIComponent(key)}` : ""}`;
   let res: Awaited<ReturnType<typeof getJson<{ results?: FdaProduct[] }>>>;
   try { res = await getJson<{ results?: FdaProduct[] }>(url); } catch { return { ok: false, error: "openFDA couldn't be reached just now. Try again in a minute." }; }
-  if (res.status === 404 || !res.data?.results?.length) return { ok: false, error: `No product with NDC ${input.trim()} in the FDA NDC Directory. Check the number, or fill the details in by hand.` };
+  if (res.status === 404 || !res.data?.results?.length) {
+    return { ok: false, error: byName
+      ? `No product named "${input.trim()}" in the FDA NDC Directory. Try the brand or generic name, or the NDC.`
+      : `No product with NDC ${input.trim()} in the FDA NDC Directory. Check the number, or fill the details in by hand.` };
+  }
   if (res.status === 429) return { ok: false, error: "openFDA's daily limit was reached. Add an OPENFDA_API_KEY on the server, or try again later." };
   const choices: LookupChoice[] = [];
-  for (const p of res.data.results) {
+  // By name: finished products only (bulk ingredients are raw material), brand names first.
+  const found = byName
+    ? res.data.results.filter((p) => !/BULK/i.test(p.product_type ?? "")).sort((a, b) => Number(!!b.brand_name) - Number(!!a.brand_name))
+    : res.data.results;
+  for (const p of found) {
     const pkgs = (p.packaging ?? []).filter((k) => !packages.length || packages.includes(k.package_ndc));
     if (!pkgs.length) choices.push(fdaChoice(p, undefined));
     for (const k of pkgs) choices.push(fdaChoice(p, k));
   }
-  return { ok: true, source: "openFDA NDC Directory (USA)", sourceUrl: "https://open.fda.gov/apis/drug/ndc/", choices: choices.slice(0, 20) };
+  if (!choices.length) return { ok: false, error: `Only bulk ingredients match "${input.trim()}" in the FDA NDC Directory, no finished products.` };
+  return { ok: true, source: "openFDA NDC Directory (USA)", sourceUrl: "https://open.fda.gov/apis/drug/ndc/", choices: choices.slice(0, byName ? 60 : 20) };
 }
 
 /* ---------------- Canada: Health Canada DPD ---------------- */
@@ -136,15 +159,20 @@ const DPD = "https://health-products.canada.ca/api/drug";
 type DpdProduct = { drug_code: number; class_name: string; drug_identification_number: string; brand_name: string; descriptor: string; company_name: string };
 
 export async function lookupDin(input: string): Promise<LookupResult> {
+  const byName = isName(input);
   const din = input.replace(/\D/g, "");
-  if (din.length < 6 || din.length > 8) return { ok: false, error: "Enter a DIN: 8 digits, e.g. 02242705." };
+  const name = input.trim().slice(0, 80);
+  if (byName && name.length < 3) return { ok: false, error: "Type at least 3 letters of the brand name." };
+  if (!byName && (din.length < 6 || din.length > 8)) return { ok: false, error: "Enter a DIN (8 digits, e.g. 02242705) or the brand name." };
   const padded = din.padStart(8, "0");
   try {
-    const found = await getJson<DpdProduct[]>(`${DPD}/drugproduct/?din=${padded}&lang=en&type=json`);
-    const list = Array.isArray(found.data) ? found.data : [];
-    if (!list.length) return { ok: false, error: `No product with DIN ${padded} in Health Canada's Drug Product Database.` };
+    const found = await getJson<DpdProduct[]>(byName
+      ? `${DPD}/drugproduct/?brandname=${encodeURIComponent(name)}&lang=en&type=json`
+      : `${DPD}/drugproduct/?din=${padded}&lang=en&type=json`);
+    const list = (Array.isArray(found.data) ? found.data : []).filter((p) => !byName || p.class_name === "Human");
+    if (!list.length) return { ok: false, error: byName ? `No product named "${name}" in Health Canada's Drug Product Database.` : `No product with DIN ${padded} in Health Canada's Drug Product Database.` };
     const choices: LookupChoice[] = [];
-    for (const p of list.slice(0, 5)) {
+    for (const p of list.slice(0, byName ? 10 : 5)) {
       const q = `?id=${p.drug_code}&lang=en&type=json`;
       const [ai, form, route, pack, status, sched] = await Promise.all([
         getJson<{ ingredient_name: string; strength: string; strength_unit: string }[]>(`${DPD}/activeingredient/${q}`),

@@ -5,8 +5,8 @@ import type { LookupChoice, LookupFields } from "@/lib/product-lookup";
 import { Button, Input, Notice } from "./ui";
 
 const MARKETS = [
-  { v: "NDC", l: "USA (NDC)", hint: "NDC, e.g. 0078-1021-84 or 0078102184" },
-  { v: "DIN", l: "Canada (DIN)", hint: "DIN, e.g. 02242705" },
+  { v: "NDC", l: "USA (NDC)", hint: "NDC (e.g. 0078-1021-84) or product name (e.g. Vijoice)" },
+  { v: "DIN", l: "Canada (DIN)", hint: "DIN (e.g. 02242705) or brand name (e.g. Aromasin)" },
   { v: "EU MA", l: "EU (EMA)", hint: "Medicine name or active substance, e.g. Piqray" },
 ];
 
