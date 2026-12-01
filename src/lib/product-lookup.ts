@@ -80,7 +80,10 @@ export function packFromDescription(desc: string): string {
   }
   if (!unit) return desc.replace(/\s*\([\d-]+\)/g, "").slice(0, 100);
   const n = Math.round(total * 1000) / 1000;
-  return `${n} ${unit}${n === 1 || /s$/.test(unit) || /\b(ml|mg|g|l)$/.test(unit) ? "" : "s"}`;
+  // Plural on the noun, not the qualifier: "60 tablet, film coated" → "60 tablets, film coated".
+  const [head, ...rest] = unit.split(",");
+  const plural = n === 1 || /s$/.test(head) || /\b(ml|mg|g|l|kg|mcg)$/.test(head) ? head : `${head}s`;
+  return `${n} ${[plural, ...rest].join(",")}`;
 }
 
 type FdaPackage = { package_ndc: string; description: string; sample?: boolean };

@@ -6,6 +6,7 @@ import { Input, Label, Notice, Select, Textarea, LinkButton, cx } from "./ui";
 import { Submit } from "./submit";
 import { FIELD_LABELS } from "@/lib/format";
 import { COUNTRIES, countryName, statesOf } from "@/lib/geo";
+import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
 
 export type Option = { id: string; label: string };
 
@@ -27,15 +28,43 @@ function RefSelect({ common, field, value, onChange, newName, options, newError 
   // Use the field's own wording, e.g. "Company" on contacts → "+ Add new company…".
   const noun = field.label.toLowerCase();
   const target = RESOURCES[field.ref as ResourceKey];
+  // Products: find the new one in the FDA / Health Canada / EMA register instead of typing it.
+  const isProduct = field.ref === "catalogue";
+  const [lookup, setLookup] = useState<string | null>(null);
+  const [added, setAdded] = useState<Option[]>([]);
+  const [lookupMsg, setLookupMsg] = useState("");
+  const all = [...options, ...added.filter((a) => !options.some((o) => o.id === a.id))];
   return (
     <div className="space-y-1.5">
+      {isProduct && (
+        <ProductLookupDialog
+          open={lookup !== null} query={lookup ?? ""} onClose={() => setLookup(null)} pickLabel="Add product"
+          onPick={async (c) => {
+            setLookup(null);
+            const r = await createFromRegister(c, `the ${noun} field`);
+            if (!r) return;
+            if ("error" in r) { setLookupMsg(r.error); return; }
+            setAdded((xs) => [...xs, { id: r.product.id, label: r.product.name }]);
+            setSel(r.product.id);
+            setLookupMsg(`${r.product.name} ${r.existing ? "is already in" : "was added to"} the Product Master (${r.product.number ?? ""}${!r.existing && r.product.status !== "Active" ? ", pending approval" : ""}) and is selected.`);
+          }}
+        />
+      )}
       <Select {...common} value={sel} onChange={(e) => setSel(e.target.value)}>
         <option value="">—</option>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        {all.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         <option value={NEW_REF}>+ Add new {noun}…</option>
       </Select>
+      {isProduct && sel !== NEW_REF && (
+        <button type="button" onClick={() => { setLookupMsg(""); setLookup(""); }} className="text-xs font-medium text-accent hover:underline">🔎 Find a new product in FDA / Health Canada / EMA</button>
+      )}
+      {lookupMsg && <p className="text-xs text-ink-2">{lookupMsg}</p>}
       {sel === NEW_REF && (
         <>
+          {isProduct && (
+            <button type="button" onClick={() => { setLookupMsg(""); setLookup((document.querySelector<HTMLInputElement>(`input[name="${field.name}__new"]`)?.value ?? "").trim()); }}
+              className="text-xs font-medium text-accent hover:underline">🔎 Look it up in FDA / Health Canada / EMA instead</button>
+          )}
           <Input name={`${field.name}__new`} defaultValue={newName} placeholder={`New ${noun} name`} autoFocus
             aria-label={`New ${noun} name`} aria-invalid={!!newError || undefined} />
           {newError

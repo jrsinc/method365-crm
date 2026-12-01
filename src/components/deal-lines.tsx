@@ -2,6 +2,8 @@
 import Link from "@/components/link";
 import { useActionState, useRef, useState } from "react";
 import { ProductSearch } from "./product-search";
+import { ProductLookupDialog } from "./product-lookup-dialog";
+import type { LookupFields } from "@/lib/product-lookup";
 import type { LineState } from "@/lib/actions/deal-lines";
 import { Badge, Input, Label, Notice, Select, Button } from "./ui";
 import { Submit } from "./submit";
@@ -43,6 +45,10 @@ export function DealLines({
   const [newState, addNew] = useActionState(addNewAction, {});
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"pick" | "new">("pick");
+  // The register pop-up fills the New product form; the form is re-drawn (key) with the found details.
+  const [lookup, setLookup] = useState<string | null>(null);
+  const [found, setFound] = useState<{ key: number; f: LookupFields; source: string } | null>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
   const pickForm = useRef<HTMLFormElement>(null);
   const pickedId = useRef<HTMLInputElement>(null);
   const fmt = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(n));
@@ -51,6 +57,10 @@ export function DealLines({
 
   return (
     <div>
+      <ProductLookupDialog
+        open={lookup !== null} query={lookup ?? ""} onClose={() => setLookup(null)} pickLabel="Use this"
+        onPick={(c, source) => { setLookup(null); setFound({ key: Date.now(), f: c.fields, source }); setMode("new"); }}
+      />
       {lines.length === 0 ? (
         <p className="px-4 py-4 text-ink-3">No products yet. Add what the customer asked for so quotes and supplier requests can be raised against it.</p>
       ) : (
@@ -112,7 +122,8 @@ export function DealLines({
                   id="dl_search"
                   products={products}
                   onPick={(p) => { if (pickedId.current) pickedId.current.value = p.id; pickForm.current?.requestSubmit(); }}
-                  onCreate={(q) => { setQuery(q); setMode("new"); }}
+                  onCreate={(q) => { setQuery(q); setFound(null); setMode("new"); }}
+                  onLookup={(q) => setLookup(q)}
                   createLabel={(q) => `+ Add “${q}” as a new product`}
                 />
               </div>
@@ -123,21 +134,29 @@ export function DealLines({
               <p className="text-xs text-ink-3 sm:col-span-4 lg:col-span-5">Type the product&apos;s name, NDC or Material ID and pick it: it&apos;s added straight away (set the quantity and price first if they differ). It also goes onto this opportunity&apos;s Draft quotes.</p>
             </form>
           ) : (
-            <form action={addNew} data-confirm-password="Enter your password to add this product." className="grid gap-3 sm:grid-cols-3">
+            <form key={found?.key ?? 0} action={addNew} data-confirm-password="Enter your password to add this product." className="grid gap-3 sm:grid-cols-3">
+              <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+                <Button type="button" onClick={() => setLookup(nameBox.current?.value.trim() || query.trim())}>🔎 Look up in FDA / Health Canada / EMA</Button>
+                <span className="text-xs text-ink-3">{found ? `Filled in from ${found.source}. Check it, add price and quantity, then create.` : "Fills in the name, NDC / DIN, manufacturer, dosage form and pack size."}</span>
+              </div>
+              <input type="hidden" name="material_id_type" value={found?.f.material_id_type ?? ""} />
+              <input type="hidden" name="material_id" value={found?.f.material_id ?? ""} />
+              <input type="hidden" name="description" value={found?.f.description ?? ""} />
+              {found?.f.material_id && <p className="text-sm sm:col-span-3">{found.f.material_id_type ?? "NDC"}: <strong>{found.f.material_id}</strong></p>}
               {newState.error && <div className="sm:col-span-3"><Notice tone="red">{newState.error}</Notice></div>}
               {newState.ok && <div className="sm:col-span-3"><Notice tone="green">{newState.ok}</Notice></div>}
-              <div className="sm:col-span-2"><Label htmlFor="np_name" required>Product name</Label><Input id="np_name" name="name" defaultValue={query.trim()} required /></div>
+              <div className="sm:col-span-2"><Label htmlFor="np_name" required>Product name</Label><Input ref={nameBox} id="np_name" name="name" defaultValue={found?.f.name ?? query.trim()} required /></div>
               <div>
                 <Label htmlFor="np_type">Type</Label>
                 <Select id="np_type" name="type" defaultValue="Product">{productTypes.map((t) => <option key={t}>{t}</option>)}</Select>
               </div>
-              <div><Label htmlFor="np_mfr">Manufacturer</Label><Input id="np_mfr" name="manufacturer" /></div>
+              <div><Label htmlFor="np_mfr">Manufacturer</Label><Input id="np_mfr" name="manufacturer" defaultValue={found?.f.manufacturer ?? ""} /></div>
               <div>
                 <Label htmlFor="np_dosage">Dosage form</Label>
-                <Input id="np_dosage" name="dosage_form" list="np_dosage_list" placeholder="e.g. Tablet" />
+                <Input id="np_dosage" name="dosage_form" list="np_dosage_list" placeholder="e.g. Tablet" defaultValue={found?.f.dosage_form ?? ""} />
                 <datalist id="np_dosage_list">{dosageForms.map((d) => <option key={d} value={d} />)}</datalist>
               </div>
-              <div><Label htmlFor="np_pack">Pack size</Label><Input id="np_pack" name="pack_size" placeholder="e.g. 30 tablets" /></div>
+              <div><Label htmlFor="np_pack">Pack size</Label><Input id="np_pack" name="pack_size" placeholder="e.g. 30 tablets" defaultValue={found?.f.pack_size ?? ""} /></div>
               <div><Label htmlFor="np_uom">Unit (per)</Label><Input id="np_uom" name="uom" placeholder="EACH" /></div>
               <div><Label htmlFor="np_lot">LOT</Label><Input id="np_lot" name="lot_number" placeholder="TBD" /></div>
               <div><Label htmlFor="np_exp">EXP</Label><Input id="np_exp" name="expiry" placeholder="TBD" /></div>

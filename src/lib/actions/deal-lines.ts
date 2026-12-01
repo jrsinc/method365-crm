@@ -12,6 +12,7 @@ import { confirmEdit } from "../auth/reauth";
 import { PRODUCT_TYPES } from "../config";
 import { notify } from "../notify";
 import { nextNumber } from "../settings";
+import { productWithMaterialId } from "../product-create";
 import { recalcQuote } from "../records";
 import type { SessionUser } from "../auth/session";
 
@@ -133,7 +134,11 @@ export async function addNewProductLine(dealId: string, _prev: LineState, fd: Fo
   const lot = text(fd.get("lot_number")), exp = text(fd.get("expiry"), 50);
   const price = num(fd.get("unit_price"));
   const qty = num(fd.get("quantity")) ?? 1;
+  // From the FDA / Health Canada / EMA lookup, when used.
+  const midType = text(fd.get("material_id_type"), 20), mid = text(fd.get("material_id"), 60), regDesc = text(fd.get("description"), 4000);
   if (!name) return { error: "Give the new product a name." };
+  const same = productWithMaterialId(mid);
+  if (same) return { error: `${mid} is already in the Product Master as "${same.name}" (${same.number ?? ""}). Pick it from the list instead.` };
   if (!PRODUCT_TYPES.includes(type)) return { error: "Choose a product type." };
   if (Number.isNaN(price) || Number.isNaN(qty) || qty <= 0) return { error: "Check the price and quantity." };
   const manager = can(ctx.user, "products.manage");
@@ -142,11 +147,11 @@ export async function addNewProductLine(dealId: string, _prev: LineState, fd: Fo
   tx(() => {
     run(
       `INSERT INTO products (id, number, sku, name, category, type, family, manufacturer, status, unit_price, currency, active, description,
-         dosage_form, pack_size, uom, lot_number, expiry)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         dosage_form, pack_size, uom, lot_number, expiry, material_id_type, material_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       productId, nextNumber("products"), null, name, null, type, null, manufacturer, status, price ?? 0, "USD", manager ? 1 : 0,
-      `Added from opportunity ${String(ctx.deal.__title)}`,
-      dosage, pack, uom, lot, exp,
+      [regDesc, `Added from opportunity ${String(ctx.deal.__title)}`].filter(Boolean).join("\n"),
+      dosage, pack, uom, lot, exp, mid ? (midType || "NDC") : null, mid,
     );
     addLine(dealId, productId, name, qty, price);
     if (!manager) {

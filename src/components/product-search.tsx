@@ -16,10 +16,12 @@ const bare = (s: string) => s.toLowerCase().replace(/[\s\-./]/g, "");
  */
 export function ProductSearch<P extends SearchableProduct>({
   products, onPick, placeholder = "Type a product name, NDC or Material ID…", id, disabled, isPickable = (p) => (p.status ? p.status === "Active" : p.active !== 0),
-  onCreate, createLabel = (t) => `+ Add “${t}” as a new line`,
+  onCreate, createLabel = (t) => `+ Add “${t}” as a new line`, onLookup,
 }: {
   products: P[]; onPick: (p: P) => void; placeholder?: string; id?: string; disabled?: boolean;
   isPickable?: (p: P) => boolean; onCreate?: (query: string) => void; createLabel?: (query: string) => string;
+  /** "Look up … in FDA / Health Canada / EMA": opens the register pop-up with what was typed. */
+  onLookup?: (query: string) => void;
 }) {
   const auto = useId();
   const listId = `${id ?? auto}-list`;
@@ -48,14 +50,12 @@ export function ProductSearch<P extends SearchableProduct>({
   };
   const typed = q.trim();
   const canCreate = !!onCreate && !!typed && !matches.some((p) => p.name.trim().toLowerCase() === typed.toLowerCase());
-  const last = matches.length - 1 + (canCreate ? 1 : 0);   // the "+ …" entry comes after the products
-  const create = () => {
-    if (!onCreate || !typed) return;
-    onCreate(typed);
-    setQ("");
-    setOpen(false);
-    setHi(0);
-  };
+  // After the products: "Look up in the register" (when offered), then "+ Add as a new …".
+  const extras: { key: string; label: string; run: () => void }[] = [];
+  const done = () => { setQ(""); setOpen(false); setHi(0); };
+  if (onLookup && typed) extras.push({ key: "lookup", label: `🔎 Look up “${typed}” in FDA / Health Canada / EMA`, run: () => { onLookup(typed); done(); } });
+  if (canCreate) extras.push({ key: "create", label: createLabel(typed), run: () => { onCreate!(typed); done(); } });
+  const last = matches.length - 1 + extras.length;
   const show = open && typed.length > 0;
 
   return (
@@ -73,7 +73,7 @@ export function ProductSearch<P extends SearchableProduct>({
             e.preventDefault();
             if (!show) return;
             if (matches[hi]) pick(matches[hi]);
-            else if (canCreate) create();
+            else extras[hi - matches.length]?.run();
           }
           else if (e.key === "Escape") setOpen(false);
         }}
@@ -97,17 +97,20 @@ export function ProductSearch<P extends SearchableProduct>({
             );
           })}
           {matches.length === 0 && <li className="px-3 pb-1 pt-2 text-xs text-ink-3">No product matches “{typed}”.</li>}
-          {canCreate && (
-            <li
-              role="option" aria-selected={hi === matches.length}
-              onMouseDown={(e) => { e.preventDefault(); create(); }}
-              onMouseEnter={() => setHi(matches.length)}
-              className={`cursor-pointer border-t border-line px-3 py-2 font-medium text-accent ${hi === matches.length ? "bg-surface-2" : ""}`}
-            >
-              {createLabel(typed)}
-            </li>
-          )}
-          {matches.length === 0 && !canCreate && <li className="px-3 pb-2 text-xs text-ink-3">Check the spelling, or search by NDC or Material ID.</li>}
+          {extras.map((x, k) => {
+            const i = matches.length + k;
+            return (
+              <li
+                key={x.key} role="option" aria-selected={hi === i}
+                onMouseDown={(e) => { e.preventDefault(); x.run(); }}
+                onMouseEnter={() => setHi(i)}
+                className={`cursor-pointer px-3 py-2 font-medium text-accent ${k === 0 ? "border-t border-line" : ""} ${hi === i ? "bg-surface-2" : ""}`}
+              >
+                {x.label}
+              </li>
+            );
+          })}
+          {matches.length === 0 && !extras.length && <li className="px-3 pb-2 text-xs text-ink-3">Check the spelling, or search by NDC or Material ID.</li>}
         </ul>
       )}
     </div>

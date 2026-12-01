@@ -7,6 +7,7 @@ import { money2 } from "@/lib/format";
 import { marketOf, materialLabel, unitOf, type GoodsInfo } from "@/lib/goods";
 import { GoodsDescription } from "./goods-table";
 import { ProductSearch } from "./product-search";
+import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
 
 type Product = { id: string; name: string; unit_price: number; active: number; number?: string | null; sku?: string | null } & GoodsInfo;
 
@@ -23,7 +24,7 @@ const fromProduct = (p: Product): Partial<QuoteItemInput> => ({
  * they go along with the form in a hidden "$items" field and are saved with the quote.
  */
 export function QuoteItems({
-  quoteId, initial, products, currency, discountPct, taxPct, handling = 0, editable, formMode = false,
+  quoteId, initial, products: initialProducts, currency, discountPct, taxPct, handling = 0, editable, formMode = false,
 }: {
   quoteId?: string; initial: QuoteItemInput[]; products: Product[]; currency: string; discountPct: number; taxPct: number; handling?: number; editable: boolean; formMode?: boolean;
 }) {
@@ -31,6 +32,10 @@ export function QuoteItems({
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<{ tone: "green" | "red"; text: string } | null>(null);
   const [pending, start] = useTransition();
+  // The register pop-up (FDA / Health Canada / EMA): the picked product is added to the Product Master and as a line.
+  const [lookup, setLookup] = useState<string | null>(null);
+  // Products created from the register here are added to the list, so their line shows them as picked.
+  const [products, setProducts] = useState(initialProducts);
   const update = (i: number, patch: Partial<QuoteItemInput>) => {
     setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
     setDirty(true);
@@ -41,6 +46,22 @@ export function QuoteItems({
 
   return (
     <div>
+      <ProductLookupDialog
+        open={lookup !== null} query={lookup ?? ""} onClose={() => setLookup(null)} pickLabel="Add to quote"
+        onPick={async (c) => {
+          setLookup(null);
+          const r = await createFromRegister(c, "a quote");
+          if (!r) return;
+          if ("error" in r) { setMsg({ tone: "red", text: r.error }); return; }
+          const np = { ...r.product, active: 1 } as unknown as Product;
+          setProducts((ps) => (ps.some((p) => p.id === np.id) ? ps : [...ps, np]));
+          setItems((xs) => [...xs, { quantity: 1, ...fromProduct(np) } as QuoteItemInput]);
+          setDirty(true);
+          setMsg({ tone: "green", text: r.existing
+            ? `${r.product.name} is already in the Product Master (${r.product.number ?? ""}); added as a line. Save line items to keep it.`
+            : `${r.product.name} added to the Product Master (${r.product.number ?? ""}${r.product.status !== "Active" ? ", pending approval" : ""}) and as a line. Enter the price, then Save line items.` });
+        }}
+      />
       {msg && <div className="px-4 pt-4"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
       {formMode && <input type="hidden" name="$items" value={JSON.stringify(items)} />}
       <div className="overflow-x-auto">
@@ -136,6 +157,7 @@ export function QuoteItems({
                   onPick={(p) => { setItems((xs) => [...xs, { quantity: 1, ...fromProduct(p) } as QuoteItemInput]); setDirty(true); }}
                   // Not in the Product Master: a custom line with what was typed as its title.
                   onCreate={(t) => { setItems((xs) => [...xs, { product_id: null, description: t, quantity: 1, unit_price: 0 }]); setDirty(true); }}
+                  onLookup={(t) => setLookup(t)}
                 />
               </div>
               <Button type="button" onClick={() => { setItems((xs) => [...xs, { product_id: null, description: "", quantity: 1, unit_price: 0 }]); setDirty(true); }}>Add custom line</Button>
