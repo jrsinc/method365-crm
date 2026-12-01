@@ -16,7 +16,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
   const manage = can(user, "products.manage");
   const books = all<{ id: string; name: string; region: string | null; currency: string | null; segment: string | null; valid_from: string | null; valid_to: string | null; active: number; n: number }>(
     "SELECT b.*, (SELECT COUNT(*) FROM price_entries e WHERE e.price_book_id = b.id) n FROM price_books b ORDER BY b.active DESC, b.name");
-  const products = all<{ id: string; name: string; sku: string | null }>("SELECT id, name, sku FROM products ORDER BY name");
+  const products = all<{ id: string; name: string; material_id: string | null }>("SELECT id, name, material_id FROM products ORDER BY name");
   const productId = str(sp, "product");
   const prices = productId ? all<{ id: string; book: string; currency: string | null; min_qty: number; price: number }>(
     `SELECT e.id, b.name book, b.currency, e.min_qty, e.price FROM price_entries e JOIN price_books b ON b.id = e.price_book_id
@@ -76,7 +76,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
         <form action="/pricing" className="mb-3 flex gap-2">
           <Select name="product" defaultValue={productId} className="max-w-md" aria-label="Product">
             <option value="">Choose a product…</option>
-            {products.map((p) => <option key={p.id} value={p.id}>{p.sku ? `${p.sku} · ` : ""}{p.name}</option>)}
+            {products.map((p) => <option key={p.id} value={p.id}>{p.name}{p.material_id ? ` · ${p.material_id}` : ""}</option>)}
           </Select>
           <Button type="submit">Show prices</Button>
         </form>

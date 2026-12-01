@@ -127,7 +127,6 @@ export async function addNewProductLine(dealId: string, _prev: LineState, fd: Fo
   if (ctx === "password") return { error: WRONG };
   if (!ctx) return { error: "You can't edit this opportunity." };
   const name = String(fd.get("name") ?? "").trim().slice(0, 200);
-  const sku = String(fd.get("sku") ?? "").trim().slice(0, 60) || null;
   const type = String(fd.get("type") ?? "Product");
   const manufacturer = String(fd.get("manufacturer") ?? "").trim().slice(0, 120) || null;
   const dosage = text(fd.get("dosage_form")), pack = text(fd.get("pack_size")), uom = text(fd.get("uom"), 30);
@@ -137,7 +136,6 @@ export async function addNewProductLine(dealId: string, _prev: LineState, fd: Fo
   if (!name) return { error: "Give the new product a name." };
   if (!PRODUCT_TYPES.includes(type)) return { error: "Choose a product type." };
   if (Number.isNaN(price) || Number.isNaN(qty) || qty <= 0) return { error: "Check the price and quantity." };
-  if (sku && get("SELECT 1 FROM products WHERE sku = ?", sku)) return { error: `A product with code ${sku} already exists — pick it from the list instead.` };
   const manager = can(ctx.user, "products.manage");
   const status = manager ? "Active" : "Pending Approval";
   const productId = newId();
@@ -146,7 +144,7 @@ export async function addNewProductLine(dealId: string, _prev: LineState, fd: Fo
       `INSERT INTO products (id, number, sku, name, category, type, family, manufacturer, status, unit_price, currency, active, description,
          dosage_form, pack_size, uom, lot_number, expiry)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      productId, nextNumber("products"), sku, name, null, type, null, manufacturer, status, price ?? 0, "USD", manager ? 1 : 0,
+      productId, nextNumber("products"), null, name, null, type, null, manufacturer, status, price ?? 0, "USD", manager ? 1 : 0,
       `Added from opportunity ${String(ctx.deal.__title)}`,
       dosage, pack, uom, lot, exp,
     );

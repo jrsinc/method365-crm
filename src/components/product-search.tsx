@@ -10,12 +10,12 @@ export type SearchableProduct = {
 const bare = (s: string) => s.toLowerCase().replace(/[\s\-./]/g, "");
 
 /**
- * Type a product's name, NDC / DIN, Material ID or code, then pick it from the list (click, or arrow keys and Enter).
+ * Type a product's name, NDC / DIN or Material ID, then pick it from the list (click, or arrow keys and Enter).
  * Picking calls `onPick` straight away and clears the box, ready for the next product.
  * With `onCreate`, the list ends with "+ …" for what was typed (e.g. a custom quote line), unless a product has exactly that name.
  */
 export function ProductSearch<P extends SearchableProduct>({
-  products, onPick, placeholder = "Type a product name, NDC or code…", id, disabled, isPickable = (p) => (p.status ? p.status === "Active" : p.active !== 0),
+  products, onPick, placeholder = "Type a product name, NDC or Material ID…", id, disabled, isPickable = (p) => (p.status ? p.status === "Active" : p.active !== 0),
   onCreate, createLabel = (t) => `+ Add “${t}” as a new line`,
 }: {
   products: P[]; onPick: (p: P) => void; placeholder?: string; id?: string; disabled?: boolean;
@@ -32,7 +32,7 @@ export function ProductSearch<P extends SearchableProduct>({
     if (!t) return [];
     const b = bare(t);
     const hit = (p: P) =>
-      p.name.toLowerCase().includes(t) || (p.sku ?? "").toLowerCase().includes(t) || (p.number ?? "").toLowerCase().includes(t) ||
+      p.name.toLowerCase().includes(t) || (p.number ?? "").toLowerCase().includes(t) ||
       (!!b && bare(p.material_id ?? "").includes(b));
     // Names that start with what was typed come first.
     return products.filter(hit).sort((a, c) => Number(c.name.toLowerCase().startsWith(t)) - Number(a.name.toLowerCase().startsWith(t))).slice(0, 30);
@@ -92,7 +92,7 @@ export function ProductSearch<P extends SearchableProduct>({
               >
                 <span className="font-medium">{p.name}</span>
                 {!ok && <span className="ml-2 text-xs text-ink-3">({p.status ?? "inactive"})</span>}
-                <span className="block text-xs text-ink-3">{[p.material_id, p.number, p.sku].filter(Boolean).join(" · ")}</span>
+                <span className="block text-xs text-ink-3">{[p.material_id, p.number].filter(Boolean).join(" · ")}</span>
               </li>
             );
           })}

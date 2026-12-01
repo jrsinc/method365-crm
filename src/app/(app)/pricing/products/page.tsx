@@ -20,8 +20,8 @@ export default async function ProductPrices({ searchParams }: { searchParams: Pr
   const where: string[] = [];
   const params: string[] = [];
   if (q) {
-    where.push("(p.name LIKE ? OR p.material_id LIKE ? OR p.number LIKE ? OR p.sku LIKE ? OR replace(p.material_id, '-', '') LIKE ?)");
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`, `%${q.replace(/-/g, "")}%`);
+    where.push("(p.name LIKE ? OR p.material_id LIKE ? OR p.number LIKE ? OR replace(p.material_id, '-', '') LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q.replace(/-/g, "")}%`);
   }
   if (show === "missing-cost") where.push("p.unit_cost IS NULL");
   if (show === "missing-sales") where.push("(p.unit_price IS NULL OR p.unit_price = 0)");
@@ -51,7 +51,7 @@ export default async function ProductPrices({ searchParams }: { searchParams: Pr
       {ok && <Notice tone="green">{ok}</Notice>}
       {err && <Notice tone="red">{err}</Notice>}
       <form className="flex flex-wrap items-end gap-2">
-        <Input name="q" type="search" defaultValue={q} placeholder="Search name, NDC, Material ID or code" className="w-72" aria-label="Search products" />
+        <Input name="q" type="search" defaultValue={q} placeholder="Search name, NDC or Material ID" className="w-72" aria-label="Search products" />
         <Select name="show" defaultValue={show} aria-label="Show">
           <option value="">All products</option>
           <option value="missing-cost">No supplier price yet</option>

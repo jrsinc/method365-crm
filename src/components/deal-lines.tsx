@@ -127,7 +127,6 @@ export function DealLines({
               {newState.error && <div className="sm:col-span-3"><Notice tone="red">{newState.error}</Notice></div>}
               {newState.ok && <div className="sm:col-span-3"><Notice tone="green">{newState.ok}</Notice></div>}
               <div className="sm:col-span-2"><Label htmlFor="np_name" required>Product name</Label><Input id="np_name" name="name" defaultValue={query.trim()} required /></div>
-              <div><Label htmlFor="np_sku">Code</Label><Input id="np_sku" name="sku" placeholder="e.g. NDC or SKU" /></div>
               <div>
                 <Label htmlFor="np_type">Type</Label>
                 <Select id="np_type" name="type" defaultValue="Product">{productTypes.map((t) => <option key={t}>{t}</option>)}</Select>
