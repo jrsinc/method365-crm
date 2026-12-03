@@ -8,6 +8,7 @@ import { FIELD_LABELS } from "@/lib/format";
 import { COUNTRIES, countryName, statesOf } from "@/lib/geo";
 import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
 import { HtsField } from "./hts-field";
+import { NewProductDialog } from "./new-product-dialog";
 
 export type Option = { id: string; label: string };
 
@@ -34,6 +35,8 @@ function RefSelect({ common, field, value, onChange, newName, options, newError 
   const [lookup, setLookup] = useState<string | null>(null);
   const [added, setAdded] = useState<Option[]>([]);
   const [lookupMsg, setLookupMsg] = useState("");
+  // Products: "+ Add product…" opens the full New product form in a pop-up; the saved product is then selected here.
+  const [newProduct, setNewProduct] = useState<string | null>(null);
   const all = [...options, ...added.filter((a) => !options.some((o) => o.id === a.id))];
   return (
     <div className="space-y-1.5">
@@ -51,10 +54,20 @@ function RefSelect({ common, field, value, onChange, newName, options, newError 
           }}
         />
       )}
-      <Select {...common} value={sel} onChange={(e) => setSel(e.target.value)}>
+      {isProduct && (
+        <NewProductDialog
+          name={newProduct} onClose={() => setNewProduct(null)}
+          onSaved={(p) => {
+            setAdded((xs) => [...xs, { id: p.id, label: p.name }]);
+            setSel(p.id);
+            setLookupMsg(`${p.name} was added to the Product Master (${p.number ?? ""}${p.status !== "Active" ? ", pending approval" : ""}) and is selected.`);
+          }}
+        />
+      )}
+      <Select {...common} value={sel} onChange={(e) => { if (isProduct && e.target.value === NEW_REF) { setLookupMsg(""); setNewProduct(""); return; } setSel(e.target.value); }}>
         <option value="">—</option>
         {all.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        <option value={NEW_REF}>+ Add new {noun}…</option>
+        <option value={NEW_REF}>{isProduct ? "+ Add product…" : `+ Add new ${noun}…`}</option>
       </Select>
       {isProduct && sel !== NEW_REF && (
         <button type="button" onClick={() => { setLookupMsg(""); setLookup(""); }} className="text-xs font-medium text-accent hover:underline">🔎 Find a new product in FDA / Health Canada / EMA</button>

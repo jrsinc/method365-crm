@@ -16,7 +16,6 @@ export type LookupChoice = { label: string; detail: string; fields: LookupFields
 export type LookupResult = { ok: true; source: string; sourceUrl: string; choices: LookupChoice[] } | { ok: false; error: string };
 
 const TIMEOUT = 15_000;
-const today = () => new Date().toISOString().slice(0, 10);
 const title = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase());
 
 async function getJson<T>(url: string): Promise<{ status: number; data: T | null }> {
@@ -104,7 +103,6 @@ function fdaChoice(p: FdaProduct, pkg: FdaPackage | undefined): LookupChoice {
     p.product_type ? `Product type: ${p.product_type}` : "",
     p.marketing_category ? `Marketing category: ${p.marketing_category}${p.application_number ? ` (${p.application_number})` : ""}` : "",
     pkg ? `Package: ${pkg.description}` : "",
-    `Source: openFDA NDC Directory, looked up ${today()}`,
   ].filter(Boolean).join("\n");
   return {
     label: `${name}${pkg ? ` · NDC ${pkg.package_ndc}` : ""}`,
@@ -202,7 +200,6 @@ export async function lookupDin(input: string): Promise<LookupResult> {
         st?.status ? `Status: ${st.status}${st.original_market_date ? ` (first marketed ${st.original_market_date})` : ""}` : "",
         (Array.isArray(sched.data) ? sched.data : []).length ? `Schedule: ${(sched.data as { schedule_name: string }[]).map((s) => s.schedule_name).join(", ")}` : "",
         `Class: ${p.class_name}`,
-        `Source: Health Canada Drug Product Database, looked up ${today()}`,
       ].filter(Boolean).join("\n");
       choices.push({
         label: `${name} · DIN ${p.drug_identification_number}`,
@@ -333,7 +330,6 @@ export async function lookupEu(input: string): Promise<LookupResult> {
             m ? [m.generic === "Yes" && "Generic", m.biosimilar === "Yes" && "Biosimilar", m.orphan_medicine === "Yes" && "Orphan medicine"].filter(Boolean).join(", ") : "",
             r?.id ? `Union Register: ${registerPage(r.id)}` : "",
             m?.medicine_url ? `EPAR: ${m.medicine_url}` : "",
-            `Source: ${[r && "EU Union Register", m && "EMA medicines data"].filter(Boolean).join(" and ")}, looked up ${today()}.`,
           ].filter(Boolean).join("\n"),
         },
       };

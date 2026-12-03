@@ -3,6 +3,7 @@ import Link from "@/components/link";
 import { useActionState, useRef, useState } from "react";
 import { ProductSearch } from "./product-search";
 import { ProductLookupDialog } from "./product-lookup-dialog";
+import { NewProductDialog } from "./new-product-dialog";
 import type { LookupFields } from "@/lib/product-lookup";
 import type { LineState } from "@/lib/actions/deal-lines";
 import { Badge, Input, Label, Notice, Select, Button } from "./ui";
@@ -48,6 +49,7 @@ export function DealLines({
   // The register pop-up fills the New product form; the form is re-drawn (key) with the found details.
   const [lookup, setLookup] = useState<string | null>(null);
   const [found, setFound] = useState<{ key: number; f: LookupFields; source: string } | null>(null);
+  const [newProduct, setNewProduct] = useState<string | null>(null);
   const nameBox = useRef<HTMLInputElement>(null);
   const pickForm = useRef<HTMLFormElement>(null);
   const pickedId = useRef<HTMLInputElement>(null);
@@ -60,6 +62,10 @@ export function DealLines({
       <ProductLookupDialog
         open={lookup !== null} query={lookup ?? ""} onClose={() => setLookup(null)} pickLabel="Use this"
         onPick={(c, source) => { setLookup(null); setFound({ key: Date.now(), f: c.fields, source }); setMode("new"); }}
+      />
+      <NewProductDialog
+        name={newProduct} onClose={() => setNewProduct(null)}
+        onSaved={(p) => { setMode("pick"); setTimeout(() => { if (pickedId.current) pickedId.current.value = p.id; pickForm.current?.requestSubmit(); }, 50); }}
       />
       {lines.length === 0 ? (
         <p className="px-4 py-4 text-ink-3">No products yet. Add what the customer asked for so quotes and supplier requests can be raised against it.</p>
@@ -122,9 +128,8 @@ export function DealLines({
                   id="dl_search"
                   products={products}
                   onPick={(p) => { if (pickedId.current) pickedId.current.value = p.id; pickForm.current?.requestSubmit(); }}
-                  onCreate={(q) => { setQuery(q); setFound(null); setMode("new"); }}
+                  onCreate={(q) => { setQuery(q); setNewProduct(q); }}
                   onLookup={(q) => setLookup(q)}
-                  createLabel={(q) => `+ Add “${q}” as a new product`}
                 />
               </div>
               <div><Label htmlFor="dl_qty">Quantity</Label><Input id="dl_qty" name="quantity" type="number" min={0} step="any" defaultValue={1} /></div>

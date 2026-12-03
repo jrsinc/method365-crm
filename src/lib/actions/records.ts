@@ -230,7 +230,8 @@ export async function saveRecord(key: ResourceKey, id: string | null, _prev: For
     if (emailLink && RELATABLE.includes(key)) await attachEmailLink(emailLink, key, savedId);
   }
   revalidatePath("/", "layout");
-  redirect(safeReturn(fd.get("returnTo")) ?? `/${key}/${savedId}`);
+  // A return address with {id} (the "+ Add product" pop-up) gets the saved record's id.
+  redirect(safeReturn(fd.get("returnTo"))?.replace("{id}", encodeURIComponent(savedId)) ?? `/${key}/${savedId}`);
 }
 
 /** Super Admin: permanently delete a record. Needs a reason and the password; a copy and the reason are kept. */

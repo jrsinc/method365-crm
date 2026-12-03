@@ -8,6 +8,7 @@ import { money2 } from "@/lib/format";
 import { materialLabel } from "@/lib/goods";
 import { ProductSearch, type SearchableProduct } from "./product-search";
 import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
+import { NewProductDialog } from "./new-product-dialog";
 
 type Product = SearchableProduct & { unit_price: number; unit_cost: number | null; material_id_type: string | null; manufacturer: string | null; pack_size: string | null; uom: string | null };
 
@@ -24,6 +25,7 @@ export function OrderLines({ kind, orderId, initial, products, currency, editabl
   const [msg, setMsg] = useState<{ tone: "green" | "red"; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [lookup, setLookup] = useState<string | null>(null);
+  const [newProduct, setNewProduct] = useState<string | null>(null);
   const po = kind === "purchase-orders";
   const update = (i: number, patch: Partial<OrderLine>) => { setLines((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x))); setDirty(true); };
   const add = (l: OrderLine) => { setLines((xs) => [...xs, l]); setDirty(true); };
@@ -47,6 +49,16 @@ export function OrderLines({ kind, orderId, initial, products, currency, editabl
             pack_size: p.pack_size, uom: p.uom, lot_number: null, expiry: null, quantity: 1, unit_price: po ? Number(p.unit_cost) || 0 : Number(p.unit_price) || 0,
           });
           setMsg({ tone: "green", text: `${p.name} ${r.existing ? "is already in" : "added to"} the Product Master (${p.number ?? ""}). Enter the ${po ? "cost" : "price"}, then Save lines.` });
+        }}
+      />
+      <NewProductDialog
+        name={newProduct} onClose={() => setNewProduct(null)}
+        onSaved={(p) => {
+          add({
+            product_id: p.id, description: p.name, material_id_type: p.material_id_type, material_id: p.material_id, manufacturer: p.manufacturer,
+            pack_size: p.pack_size, uom: p.uom, lot_number: null, expiry: null, quantity: 1, unit_price: po ? Number(p.unit_cost) || 0 : Number(p.unit_price) || 0,
+          });
+          setMsg({ tone: "green", text: `${p.name} added to the Product Master (${p.number ?? ""}${p.status !== "Active" ? ", pending approval" : ""}) and to the order. Check the ${po ? "cost" : "price"}, then Save lines.` });
         }}
       />
       {msg && <div className="px-4 pt-4"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
@@ -104,7 +116,7 @@ export function OrderLines({ kind, orderId, initial, products, currency, editabl
                   manufacturer: p.manufacturer, pack_size: p.pack_size, uom: p.uom, lot_number: null, expiry: null, quantity: 1,
                   unit_price: po ? Number(p.unit_cost) || 0 : Number(p.unit_price) || 0,
                 })}
-                onCreate={(t) => add({ product_id: null, description: t, material_id_type: null, material_id: null, manufacturer: null, pack_size: null, uom: null, lot_number: null, expiry: null, quantity: 1, unit_price: 0 })}
+                onCreate={(t) => setNewProduct(t)}
                 onLookup={(t) => setLookup(t)}
               />
             </div>

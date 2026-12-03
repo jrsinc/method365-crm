@@ -140,8 +140,8 @@ export function HtsCheckTable({ rows: initial, editable }: { rows: HtsCheckRow[]
       </Card>
       <p className="text-xs text-ink-3">
         Source: US Harmonized Tariff Schedule, <a href="https://hts.usitc.gov/" target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">hts.usitc.gov</a>.
-        &quot;Match&quot; means the code&apos;s line names the product&apos;s active substance; &quot;Valid code&quot; means it exists but no line names the substance, so it can&apos;t be compared.
-        Suggestions match the active substance only; confirm the classification before shipping.{!editable && " Only people who manage products can change HTS codes."}
+        &quot;Match&quot; means the code&apos;s line names the product&apos;s active substance or, when no line names it, is the line for its therapeutic class (ATC class from the US National Library of Medicine);
+        &quot;Valid code&quot; means it exists but the substance wasn&apos;t recognised, so it can&apos;t be compared. Confirm the classification before shipping.{!editable && " Only people who manage products can change HTS codes."}
       </p>
     </div>
   );

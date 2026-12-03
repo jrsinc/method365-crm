@@ -8,6 +8,7 @@ import { marketOf, materialLabel, unitOf, type GoodsInfo } from "@/lib/goods";
 import { GoodsDescription } from "./goods-table";
 import { ProductSearch } from "./product-search";
 import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
+import { NewProductDialog } from "./new-product-dialog";
 
 type Product = { id: string; name: string; unit_price: number; active: number; number?: string | null; sku?: string | null } & GoodsInfo;
 
@@ -36,6 +37,8 @@ export function QuoteItems({
   const [lookup, setLookup] = useState<string | null>(null);
   // Products created from the register here are added to the list, so their line shows them as picked.
   const [products, setProducts] = useState(initialProducts);
+  // "+ Add product": the New product pop-up; the saved product goes into that line (or a new line).
+  const [newProduct, setNewProduct] = useState<{ name: string; line: number | null } | null>(null);
   const update = (i: number, patch: Partial<QuoteItemInput>) => {
     setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
     setDirty(true);
@@ -60,6 +63,17 @@ export function QuoteItems({
           setMsg({ tone: "green", text: r.existing
             ? `${r.product.name} is already in the Product Master (${r.product.number ?? ""}); added as a line. Save line items to keep it.`
             : `${r.product.name} added to the Product Master (${r.product.number ?? ""}${r.product.status !== "Active" ? ", pending approval" : ""}) and as a line. Enter the price, then Save line items.` });
+        }}
+      />
+      <NewProductDialog
+        name={newProduct?.name ?? null} onClose={() => setNewProduct(null)}
+        onSaved={(sp) => {
+          const np = sp as unknown as Product;
+          const line = newProduct?.line ?? null;
+          setProducts((ps) => (ps.some((p) => p.id === np.id) ? ps : [...ps, np]));
+          if (line === null) { setItems((xs) => [...xs, { quantity: 1, ...fromProduct(np) } as QuoteItemInput]); setDirty(true); }
+          else update(line, fromProduct(np));
+          setMsg({ tone: "green", text: `${np.name} added to the Product Master (${sp.number ?? ""}${sp.status !== "Active" ? ", pending approval" : ""}) and to the quote. Check the price${formMode ? "" : ", then Save line items"}.` });
         }}
       />
       {msg && <div className="px-4 pt-4"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
@@ -88,6 +102,7 @@ export function QuoteItems({
                         aria-label="Product"
                         value={it.product_id ?? ""}
                         onChange={(e) => {
+                          if (e.target.value === "__add_product__") { setNewProduct({ name: "", line: i }); return; }
                           const p = products.find((x) => x.id === e.target.value);
                           // Picking a product copies its details onto the line; they can then be changed for this quote.
                           update(i, p ? fromProduct(p) : { product_id: null, material_id_type: null, material_id: null });
@@ -95,6 +110,7 @@ export function QuoteItems({
                       >
                         <option value="">Custom item</option>
                         {products.filter((p) => p.active || p.id === it.product_id).map((p) => <option key={p.id} value={p.id}>{p.material_id ? `${p.material_id} · ` : ""}{p.name}</option>)}
+                        <option value="__add_product__">+ Add product…</option>
                       </Select>
                       {it.product_id ? (
                         <div className="rounded-md bg-surface-2 px-2 py-1" title="Title and material ID come from the Product Master and can't be changed here.">
@@ -155,8 +171,8 @@ export function QuoteItems({
                   placeholder="Add a product: type its name, NDC or Material ID…"
                   isPickable={(p) => !!p.active}
                   onPick={(p) => { setItems((xs) => [...xs, { quantity: 1, ...fromProduct(p) } as QuoteItemInput]); setDirty(true); }}
-                  // Not in the Product Master: a custom line with what was typed as its title.
-                  onCreate={(t) => { setItems((xs) => [...xs, { product_id: null, description: t, quantity: 1, unit_price: 0 }]); setDirty(true); }}
+                  // Not in the Product Master: "+ Add product" opens the New product pop-up; the product then goes on a new line.
+                  onCreate={(t) => setNewProduct({ name: t, line: null })}
                   onLookup={(t) => setLookup(t)}
                 />
               </div>

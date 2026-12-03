@@ -12,11 +12,11 @@ const bare = (s: string) => s.toLowerCase().replace(/[\s\-./]/g, "");
 /**
  * Type a product's name, NDC / DIN or Material ID, then pick it from the list (click, or arrow keys and Enter).
  * Picking calls `onPick` straight away and clears the box, ready for the next product.
- * With `onCreate`, the list ends with "+ …" for what was typed (e.g. a custom quote line), unless a product has exactly that name.
+ * With `onCreate`, the list ends with "+ Add product “…”" for what was typed (the New product pop-up), unless a product has exactly that name.
  */
 export function ProductSearch<P extends SearchableProduct>({
   products, onPick, placeholder = "Type a product name, NDC or Material ID…", id, disabled, isPickable = (p) => (p.status ? p.status === "Active" : p.active !== 0),
-  onCreate, createLabel = (t) => `+ Add “${t}” as a new line`, onLookup,
+  onCreate, createLabel = (t) => `+ Add product “${t}”`, onLookup,
 }: {
   products: P[]; onPick: (p: P) => void; placeholder?: string; id?: string; disabled?: boolean;
   isPickable?: (p: P) => boolean; onCreate?: (query: string) => void; createLabel?: (query: string) => string;

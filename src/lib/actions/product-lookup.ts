@@ -9,7 +9,7 @@ import { confirmEdit } from "../auth/reauth";
 import { audit } from "../audit";
 import { lookupDin, lookupEu, lookupNdc, type LookupFields, type LookupResult } from "../product-lookup";
 import { createProduct, type ProductSummary } from "../product-create";
-import { suggestHts } from "../hts";
+import { fits, suggestHts } from "../hts";
 
 /** Look a product up in the FDA (NDC or name), Health Canada (DIN or name) or EMA (EU, by name). */
 export async function lookupProduct(market: string, query: string): Promise<LookupResult> {
@@ -34,7 +34,7 @@ export async function createProductFromLookup(fields: LookupFields, password: st
   if (!(await confirmEdit(user, password, "catalogue", null))) return { ok: false, error: "That password isn't right. Nothing was created." };
   if (!fields?.name?.trim()) return { ok: false, error: "The product needs a name." };
   // HTS code from hts.usitc.gov when a 10-digit line names the active substance (it can be changed on the product page).
-  const hts = (await suggestHts({ name: fields.name, description: fields.description }).catch(() => [])).find((s) => s.exact && s.statistical);
+  const hts = (await suggestHts({ name: fields.name, description: fields.description }).catch(() => [])).find((s) => fits(s) && s.statistical);
   const r = createProduct(user, { ...fields, name: fields.name.trim(), hts_code: hts?.code }, `Added from ${String(origin ?? "the CRM").slice(0, 120)} (register lookup).`);
   if (!r.existing) {
     await audit(user, "create", "catalogue", r.product.id, { from: origin, via: "register lookup", status: r.product.status });
