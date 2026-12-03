@@ -8,7 +8,7 @@ import type { SessionUser } from "./auth/session";
 export type NewProductFields = {
   name: string; material_id_type?: string | null; material_id?: string | null; manufacturer?: string | null;
   dosage_form?: string | null; pack_size?: string | null; uom?: string | null; description?: string | null;
-  lot_number?: string | null; expiry?: string | null; unit_price?: number | null; type?: string | null;
+  lot_number?: string | null; expiry?: string | null; unit_price?: number | null; type?: string | null; hts_code?: string | null;
 };
 export type ProductSummary = {
   id: string; name: string; number: string | null; status: string; active: number; unit_price: number; unit_cost: number | null;
@@ -44,11 +44,11 @@ export function createProduct(user: SessionUser, f: NewProductFields, origin: st
   tx(() => {
     run(
       `INSERT INTO products (id, number, name, type, manufacturer, status, unit_price, currency, active, description,
-         material_id_type, material_id, dosage_form, pack_size, uom, lot_number, expiry, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, datetime('now'), datetime('now'))`,
+         material_id_type, material_id, dosage_form, pack_size, uom, lot_number, expiry, hts_code, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, datetime('now'), datetime('now'))`,
       id, nextNumber("products"), name, t(f.type, 40) ?? "Product", t(f.manufacturer, 120), status, Number(f.unit_price) || 0, "USD", manager ? 1 : 0,
       [t(f.description, 4000), origin].filter(Boolean).join("\n"),
-      t(f.material_id_type, 20) ?? "NDC", t(f.material_id, 60), t(f.dosage_form, 80), t(f.pack_size, 100), t(f.uom, 30), t(f.lot_number, 100), t(f.expiry, 50),
+      t(f.material_id_type, 20) ?? "NDC", t(f.material_id, 60), t(f.dosage_form, 80), t(f.pack_size, 100), t(f.uom, 30), t(f.lot_number, 100), t(f.expiry, 50), t(f.hts_code, 50),
     );
     if (!manager) {
       for (const u of all<{ id: string }>("SELECT id FROM users WHERE role IN ('SALES_MANAGER','SUPER_ADMIN') AND active = 1"))

@@ -63,7 +63,7 @@ function LookupWindow({ query = "", market = "NDC", onClose, onPick, pickLabel =
   const m = LOOKUP_MARKETS.find((x) => x.v === mk) ?? LOOKUP_MARKETS[0];
   return (
     <dialog ref={dlg} onClose={onClose} onCancel={onClose}
-      className="w-[min(640px,calc(100vw-32px))] rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40">
+      className="m-auto w-[min(640px,calc(100vw-32px))] rounded-xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="text-sm font-semibold">Find the product in the official register</h2>
         <button type="button" onClick={onClose} className="rounded px-2 text-lg leading-none text-ink-3 hover:text-ink" aria-label="Close">×</button>
@@ -98,7 +98,7 @@ function LookupWindow({ query = "", market = "NDC", onClose, onPick, pickLabel =
             </ul>
           </div>
         )}
-        <p className="text-xs text-ink-3">USA: FDA NDC Directory · Canada: Health Canada Drug Product Database · EU: EMA (centrally authorised medicines).</p>
+        <p className="text-xs text-ink-3">USA: FDA NDC Directory · Canada: Health Canada Drug Product Database · EU: European Commission Union Register + EMA (centrally authorised medicines). The HTS code is suggested from hts.usitc.gov.</p>
       </div>
     </dialog>
   );

@@ -3,6 +3,7 @@ import { useRef, useState, useTransition } from "react";
 import { lookupProduct } from "@/lib/actions/product-lookup";
 import type { LookupChoice, LookupFields } from "@/lib/product-lookup";
 import { Button, Input, Notice } from "./ui";
+import { HTS_SUGGEST_EVENT } from "./hts-field";
 
 const MARKETS = [
   { v: "NDC", l: "USA (NDC)", hint: "NDC (e.g. 0078-1021-84) or product name (e.g. Vijoice)" },
@@ -77,6 +78,8 @@ export function ProductLookup() {
       if (f[k]) fill(form, k, f[k]!);
     }
     setRes(null);
+    // Let the HTS code field suggest a code (pop-up) once the filled-in values are in place.
+    setTimeout(() => form.dispatchEvent(new Event(HTS_SUGGEST_EVENT)), 150);
     setDone(`Filled in from ${source}: ${c.label}. Check the details, add lot, expiry and prices, then save.`);
   };
 
