@@ -142,6 +142,31 @@ export async function searchHts(q: string): Promise<HtsLine[]> {
   return out;
 }
 
+export type HtsProductCheck = {
+  status: "match" | "exists" | "differs" | "notfound" | "invalid" | "missing" | "error";
+  message: string;
+  /** The code to use instead (or for a product with none), when one names the product's active substance. */
+  fix: { code: string; description: string } | null;
+};
+
+/** One product's HTS code, for the "HTS code check" page: is it in the schedule, and does it fit the product? */
+export async function checkProductHts(p: { name?: string; description?: string; hts_code?: string | null }): Promise<HtsProductCheck> {
+  const best = (s: HtsSuggestion[] | undefined) => {
+    const b = (s ?? []).find((x) => x.exact && x.statistical) ?? (s ?? []).find((x) => x.exact);
+    return b ? { code: b.code, description: b.description } : null;
+  };
+  const code = (p.hts_code ?? "").trim();
+  if (!code) {
+    try {
+      const fix = best(await suggestHts(p));
+      return { status: "missing", fix, message: fix ? `No HTS code. Suggested: ${fix.code} (${fix.description}).` : "No HTS code, and no HTS line names this product's active substance. Use 🔎 Find on the product." };
+    } catch { return { status: "error", fix: null, message: "The USITC HTS website couldn't be reached." }; }
+  }
+  const v = await verifyHts(code, p);
+  const fix = v.status === "differs" || v.status === "notfound" || v.status === "invalid" ? best(v.suggested) : null;
+  return { status: v.status, message: v.message, fix: fix && fix.code !== formatHts(code) ? fix : null };
+}
+
 /** Check a typed code against the schedule, and against what fits the product. */
 export async function verifyHts(code: string, p: { name?: string; description?: string }): Promise<HtsVerify> {
   const f = formatHts(code);

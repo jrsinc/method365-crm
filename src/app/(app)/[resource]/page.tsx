@@ -106,6 +106,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         {def.key === "opportunities" && <LinkButton href="/pipeline">Board view</LinkButton>}
         {def.key === "activities" && <LinkButton href="/calendar">Calendar view</LinkButton>}
         {def.key === "catalogue" && <LinkButton href="/pricing/products">Sales &amp; supplier prices</LinkButton>}
+        {def.key === "catalogue" && <LinkButton href="/hts-check">HTS code check</LinkButton>}
         {user.role === "SUPER_ADMIN" && (showDeactivated
           ? <LinkButton href={base}>Back to active</LinkButton>
           : <LinkButton href={`${base}?deactivated=1`} variant="ghost">Deactivated</LinkButton>)}
