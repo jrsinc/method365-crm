@@ -427,6 +427,8 @@ CREATE INDEX IF NOT EXISTS idx_tasks_owner ON tasks(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_tasks_related ON tasks(related_type, related_id);
 CREATE INDEX IF NOT EXISTS idx_activities_related ON activities(related_type, related_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_activities_when ON activities(occurred_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date);
 `;
 
 const g = globalThis as unknown as { __crmDb?: DatabaseSync };
@@ -436,6 +438,9 @@ export function getDb(): DatabaseSync {
   if (DB_PATH !== ":memory:") fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const db = new DatabaseSync(DB_PATH);
   db.exec("PRAGMA busy_timeout = 5000;");
+  // Speed: with WAL, NORMAL sync is still safe against crashes (only a power cut can lose the last moment);
+  // a 64 MB page cache and memory-mapped reads keep the whole database in memory; temp tables in memory.
+  db.exec("PRAGMA synchronous = NORMAL; PRAGMA cache_size = -65536; PRAGMA mmap_size = 268435456; PRAGMA temp_store = MEMORY;");
   db.exec(SCHEMA);
   g.__crmDb = db;
   const { n } = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
@@ -694,15 +699,33 @@ export type Params = SQLInputValue[];
 
 // node:sqlite returns null-prototype rows; copy them into plain objects so they can be
 // passed to Client Components and used like any other object.
+/**
+ * Prepared statements are kept and reused (per connection), so a query that runs on every page is compiled once,
+ * not on every request. Capped, since some SQL is built per request.
+ */
+const stmts = new WeakMap<DatabaseSync, Map<string, ReturnType<DatabaseSync["prepare"]>>>();
+function prep(sql: string) {
+  const db = getDb();
+  let m = stmts.get(db);
+  if (!m) { m = new Map(); stmts.set(db, m); }
+  let st = m.get(sql);
+  if (!st) {
+    if (m.size >= 1000) m.clear();
+    st = db.prepare(sql);
+    m.set(sql, st);
+  }
+  return st;
+}
+
 export function all<T = Row>(sql: string, ...params: Params): T[] {
-  return getDb().prepare(sql).all(...params).map((r) => ({ ...r })) as T[];
+  return prep(sql).all(...params).map((r) => ({ ...r })) as T[];
 }
 export function get<T = Row>(sql: string, ...params: Params): T | undefined {
-  const r = getDb().prepare(sql).get(...params);
+  const r = prep(sql).get(...params);
   return r ? ({ ...r } as T) : undefined;
 }
 export function run(sql: string, ...params: Params) {
-  return getDb().prepare(sql).run(...params);
+  return prep(sql).run(...params);
 }
 
 let depth = 0;

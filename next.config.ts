@@ -10,7 +10,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [],
   allowedDevOrigins: TUNNELS,
   // 5 MB: company logo uploads (logo capped at 1 MB) and quote PDFs attached to emails (capped at about 2 MB).
-  experimental: { serverActions: { allowedOrigins: TUNNELS, bodySizeLimit: "5mb" } },
+  experimental: {
+    serverActions: { allowedOrigins: TUNNELS, bodySizeLimit: "5mb" },
+    // Pages loaded ahead when a link is pointed at (components/link.tsx) are kept 30 s, not the default 5 min,
+    // so a page opened again shows current data. Any save (server action) clears them anyway.
+    staleTimes: { static: 30 },
+  },
   turbopack: {
     rules: {
       "*.css": {
