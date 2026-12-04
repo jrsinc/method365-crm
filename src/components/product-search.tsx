@@ -49,7 +49,8 @@ export function ProductSearch<P extends SearchableProduct>({
     box.current?.focus();
   };
   const typed = q.trim();
-  const canCreate = !!onCreate && !!typed && !matches.some((p) => p.name.trim().toLowerCase() === typed.toLowerCase());
+  // "+ Add product" is always offered for what was typed, whether a product matches or not.
+  const canCreate = !!onCreate && !!typed;
   // After the products: "Look up in the register" (when offered), then "+ Add as a new …".
   const extras: { key: string; label: string; run: () => void }[] = [];
   const done = () => { setQ(""); setOpen(false); setHi(0); };

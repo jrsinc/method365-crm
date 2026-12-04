@@ -9,6 +9,7 @@ import { COUNTRIES, countryName, statesOf } from "@/lib/geo";
 import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
 import { HtsField } from "./hts-field";
 import { NewProductDialog } from "./new-product-dialog";
+import { ADD_PRODUCT } from "./search-select";
 
 export type Option = { id: string; label: string };
 
@@ -64,10 +65,10 @@ function RefSelect({ common, field, value, onChange, newName, options, newError 
           }}
         />
       )}
-      <Select {...common} value={sel} onChange={(e) => { if (isProduct && e.target.value === NEW_REF) { setLookupMsg(""); setNewProduct(""); return; } setSel(e.target.value); }}>
+      <Select {...common} value={sel} onChange={(e) => { if (e.target.value === ADD_PRODUCT) { setLookupMsg(""); setNewProduct(e.target.dataset.typed ?? ""); return; } setSel(e.target.value); }}>
         <option value="">—</option>
         {all.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        <option value={NEW_REF}>{isProduct ? "+ Add product…" : `+ Add new ${noun}…`}</option>
+        {isProduct ? <option value={ADD_PRODUCT}>+ Add product…</option> : <option value={NEW_REF}>+ Add new {noun}…</option>}
       </Select>
       {isProduct && sel !== NEW_REF && (
         <button type="button" onClick={() => { setLookupMsg(""); setLookup(""); }} className="text-xs font-medium text-accent hover:underline">🔎 Find a new product in FDA / Health Canada / EMA</button>

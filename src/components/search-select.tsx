@@ -5,6 +5,11 @@ type Opt = { value: string; label: string; disabled: boolean; group: string | nu
 
 /** The "+ Add new …" / "Other (type your own)…" choices (NEW_REF / OTHER_REF in resources.ts): picking one shows a box for the new name. */
 const CREATE_VALUES = new Set(["__new__", "__other__"]);
+/**
+ * "+ Add product" (ADD_PRODUCT): always at the end of the list, whether the typed text matches a product or not. Picking it
+ * opens the New product pop-up; what was typed is passed along in the select's data-typed attribute.
+ */
+export const ADD_PRODUCT = "__add_product__";
 
 const textOf = (n: ReactNode): string =>
   n == null || typeof n === "boolean" ? "" : typeof n === "string" || typeof n === "number" ? String(n)
@@ -59,12 +64,15 @@ export function SearchSelect({ className, children, id, value, defaultValue, onC
   const createOpt = options.find((o) => CREATE_VALUES.has(o.value) && !o.disabled);
   const matches = useMemo(() => {
     const t = q.trim().toLowerCase();
-    if (!t) return options;
+    const add = options.find((o) => o.value === ADD_PRODUCT);
+    const addOpt = add ? [{ ...add, group: null, label: q.trim() ? `+ Add product “${q.trim()}”` : "+ Add product…" }] : [];
+    if (!t) return [...options.filter((o) => o.value !== ADD_PRODUCT), ...addOpt];
     const b = bare(t);
-    const found = options.filter((o) => !CREATE_VALUES.has(o.value) &&
+    const found = options.filter((o) => !CREATE_VALUES.has(o.value) && o.value !== ADD_PRODUCT &&
       (o.label.toLowerCase().includes(t) || (b && bare(o.label).includes(b)) || (o.group ?? "").toLowerCase().includes(t)));
     // Not in the list (no exact match): offer to create what was typed, when this drop-down allows adding.
     const exact = found.some((o) => o.label.trim().toLowerCase() === t);
+    if (addOpt.length) return [...found, ...addOpt];
     return createOpt && !exact ? [...found, { ...createOpt, group: null, create: q.trim(), label: `+ Create “${q.trim()}”` }] : found;
   }, [options, q, createOpt]);
 
@@ -72,6 +80,8 @@ export function SearchSelect({ className, children, id, value, defaultValue, onC
     if (o.disabled) return;
     const el = native.current;
     if (el) {
+      // "+ Add product": the pop-up starts with what was typed as the product title.
+      if (o.value === ADD_PRODUCT) el.dataset.typed = q.trim();
       // Set the real select and fire its change event, so React's onChange (and any form logic) runs as usual.
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(el, o.value);
       el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -129,7 +139,7 @@ export function SearchSelect({ className, children, id, value, defaultValue, onC
                 role="option" aria-selected={o.value === current} aria-disabled={o.disabled}
                 onMouseDown={(e) => { e.preventDefault(); pick(o); }}
                 onMouseEnter={() => setHi(i)}
-                className={`truncate px-3 py-1.5 ${o.disabled ? "cursor-not-allowed text-ink-3" : "cursor-pointer"} ${i === hi ? "bg-surface-2" : ""} ${o.value === current || o.create ? "font-medium text-accent" : ""} ${o.create ? "border-t border-line" : ""}`}
+                className={`truncate px-3 py-1.5 ${o.disabled ? "cursor-not-allowed text-ink-3" : "cursor-pointer"} ${i === hi ? "bg-surface-2" : ""} ${o.value === current || o.create || o.value === ADD_PRODUCT ? "font-medium text-accent" : ""} ${o.create || o.value === ADD_PRODUCT ? "border-t border-line" : ""}`}
               >
                 {o.label || " "}
               </div>

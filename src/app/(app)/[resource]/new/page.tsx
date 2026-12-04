@@ -86,7 +86,7 @@ export default async function NewPage({ params, searchParams }: { params: Promis
   // New quote: add the line items on the same form; they're saved with the quote.
   const quoteLines = def.key === "quotes" ? (
     <div className="rounded-lg border border-line">
-      <p className="border-b border-line px-4 py-2.5 font-semibold">Line items{dealItems.length ? <span className="ml-2 text-xs font-normal text-ink-3">Filled in from the opportunity&apos;s products. Change or add more below.</span> : null}</p>
+      <p className="border-b border-line px-4 py-2.5 font-semibold">Product list{dealItems.length ? <span className="ml-2 text-xs font-normal text-ink-3">Filled in from the opportunity&apos;s products. Change or add more below.</span> : null}</p>
       <QuoteItems
         initial={dealItems}
         products={all<{ id: string; name: string; unit_price: number; active: number; number: string | null; sku: string | null } & GoodsInfo>(

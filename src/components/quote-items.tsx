@@ -9,6 +9,7 @@ import { GoodsDescription } from "./goods-table";
 import { ProductSearch } from "./product-search";
 import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
 import { NewProductDialog } from "./new-product-dialog";
+import { ADD_PRODUCT } from "./search-select";
 
 type Product = { id: string; name: string; unit_price: number; active: number; number?: string | null; sku?: string | null } & GoodsInfo;
 
@@ -61,8 +62,8 @@ export function QuoteItems({
           setItems((xs) => [...xs, { quantity: 1, ...fromProduct(np) } as QuoteItemInput]);
           setDirty(true);
           setMsg({ tone: "green", text: r.existing
-            ? `${r.product.name} is already in the Product Master (${r.product.number ?? ""}); added as a line. Save line items to keep it.`
-            : `${r.product.name} added to the Product Master (${r.product.number ?? ""}${r.product.status !== "Active" ? ", pending approval" : ""}) and as a line. Enter the price, then Save line items.` });
+            ? `${r.product.name} is already in the Product Master (${r.product.number ?? ""}); added as a line. Save product list to keep it.`
+            : `${r.product.name} added to the Product Master (${r.product.number ?? ""}${r.product.status !== "Active" ? ", pending approval" : ""}) and as a line. Enter the price, then Save product list.` });
         }}
       />
       <NewProductDialog
@@ -73,7 +74,7 @@ export function QuoteItems({
           setProducts((ps) => (ps.some((p) => p.id === np.id) ? ps : [...ps, np]));
           if (line === null) { setItems((xs) => [...xs, { quantity: 1, ...fromProduct(np) } as QuoteItemInput]); setDirty(true); }
           else update(line, fromProduct(np));
-          setMsg({ tone: "green", text: `${np.name} added to the Product Master (${sp.number ?? ""}${sp.status !== "Active" ? ", pending approval" : ""}) and to the quote. Check the price${formMode ? "" : ", then Save line items"}.` });
+          setMsg({ tone: "green", text: `${np.name} added to the Product Master (${sp.number ?? ""}${sp.status !== "Active" ? ", pending approval" : ""}) and to the quote. Check the price${formMode ? "" : ", then Save product list"}.` });
         }}
       />
       {msg && <div className="px-4 pt-4"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
@@ -102,7 +103,7 @@ export function QuoteItems({
                         aria-label="Product"
                         value={it.product_id ?? ""}
                         onChange={(e) => {
-                          if (e.target.value === "__add_product__") { setNewProduct({ name: "", line: i }); return; }
+                          if (e.target.value === ADD_PRODUCT) { setNewProduct({ name: e.target.dataset.typed ?? "", line: i }); return; }
                           const p = products.find((x) => x.id === e.target.value);
                           // Picking a product copies its details onto the line; they can then be changed for this quote.
                           update(i, p ? fromProduct(p) : { product_id: null, material_id_type: null, material_id: null });
@@ -110,7 +111,7 @@ export function QuoteItems({
                       >
                         <option value="">Custom item</option>
                         {products.filter((p) => p.active || p.id === it.product_id).map((p) => <option key={p.id} value={p.id}>{p.material_id ? `${p.material_id} · ` : ""}{p.name}</option>)}
-                        <option value="__add_product__">+ Add product…</option>
+                        <option value={ADD_PRODUCT}>+ Add product…</option>
                       </Select>
                       {it.product_id ? (
                         <div className="rounded-md bg-surface-2 px-2 py-1" title="Title and material ID come from the Product Master and can't be changed here.">
@@ -156,7 +157,7 @@ export function QuoteItems({
               </tr>
             ))}
             {items.length === 0 && (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-2">No line items yet.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-ink-2">No products yet.</td></tr>
             )}
           </tbody>
         </table>
@@ -180,16 +181,16 @@ export function QuoteItems({
               {!formMode && quoteId && <Button
                 type="button" variant="primary" disabled={!dirty || pending}
                 onClick={async () => {
-                  const pw = await askPassword("Enter your password to save the quote's line items.");
+                  const pw = await askPassword("Enter your password to save the quote's product list.");
                   if (!pw) return;
                   start(async () => {
                   const r = await saveQuoteItems(quoteId, items, pw);
-                  setMsg(r.ok ? { tone: "green", text: "Line items saved." } : { tone: "red", text: r.error ?? "Could not save." });
+                  setMsg(r.ok ? { tone: "green", text: "Product list saved." } : { tone: "red", text: r.error ?? "Could not save." });
                   if (r.ok) setDirty(false);
                   });
                 }}
               >
-                {pending ? "Saving…" : "Save line items"}
+                {pending ? "Saving…" : "Save product list"}
               </Button>}
             </>
           )}

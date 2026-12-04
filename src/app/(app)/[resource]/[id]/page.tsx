@@ -807,7 +807,7 @@ function QuoteSection({ row, editable }: { row: Row; editable: boolean }) {
   const products = all<{ id: string; name: string; unit_price: number; active: number; number: string | null; sku: string | null } & GoodsInfo>(
     `SELECT p.id, p.name, p.unit_price, p.active, p.number, p.sku, ${GOODS_SQL} FROM products p ORDER BY p.name`);
   return (
-    <Card title="Line items" pad={false}>
+    <Card title="Product list" pad={false}>
       <QuoteItems
         quoteId={row.id as string}
         initial={items}
