@@ -1,11 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { requireUser, can } from "@/lib/auth/dal";
 import { getResource } from "@/lib/resources";
-import { canEdit, getRecord } from "@/lib/records";
+import { canAssign, canEdit, getRecord } from "@/lib/records";
 import { saveRecord } from "@/lib/actions/records";
 import { formOptions } from "@/lib/page-helpers";
 import { RecordForm } from "@/components/record-form";
 import { ProductLookup } from "@/components/product-lookup";
+import { LocationPicker } from "@/components/hrm/location-picker";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditPage({ params }: { params: Promise<{ resource: string; id: string }> }) {
@@ -29,9 +30,9 @@ export default async function EditPage({ params }: { params: Promise<{ resource:
           action={saveRecord.bind(null, def.key, id)}
           options={formOptions(def, user)}
           cancelHref={`/${def.key}/${id}`}
-          canAssign={can(user, "records.assign") || def.key === "tasks"}
+          canAssign={canAssign(def, user)}
           confirmPassword
-          before={def.key === "catalogue" ? <ProductLookup /> : undefined}
+          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : undefined}
           confirmHint={def.key === "accounts"
             ? "Account changes are checked and your sales managers are notified."
             : "Every change is checked against your password and recorded in the audit log."}

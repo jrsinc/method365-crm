@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { cx } from "./ui";
 import { dateTime } from "@/lib/format";
+import { portalOf, type Portal } from "@/lib/portal";
 
 const TITLES: [string, string][] = [
   ["/dashboard", "Home"], ["/analytics", "Analytics"], ["/reports", "Reports"],
@@ -16,18 +17,24 @@ const TITLES: [string, string][] = [
   ["/calendar", "Calendar"], ["/outlook", "Outlook"], ["/documents", "Documents"], ["/import", "Import"],
   ["/migration", "Migration"], ["/audit-logs", "Audit Logs"], ["/settings", "Settings"], ["/admin", "Settings"],
   ["/profile", "Settings"], ["/forms", "Web Forms"], ["/search", "Search"], ["/guide", "User Guide"],
+  ["/hrm", "HRM Home"], ["/employees", "Employees"], ["/departments", "Departments"], ["/leave-requests", "Leave"],
+  ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"],
+  ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
 ];
 
 type Notice = { id: number; title: string; href: string | null; read: number; created_at: string };
 
 export function Topbar({
-  user, roleLabel, notices, unread, canWrite, markRead, logout,
+  user, roleLabel, notices: allNotices, canWrite, hrAdmin = false, portal: lastPortalProp = "crm", markRead, logout,
 }: {
+  /** The portal last used (cookie), for pages both portals share. */
+  portal?: Portal;
   user: { name: string; color: string };
   roleLabel: string;
   notices: Notice[];
-  unread: number;
   canWrite: boolean;
+  /** HR administration: may add employees and holidays from the + menu. */
+  hrAdmin?: boolean;
   markRead: () => Promise<void>;
   logout: () => Promise<void>;
 }) {
@@ -36,6 +43,14 @@ export function Topbar({
   const search = useRef<HTMLInputElement>(null);
   const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
   const title = TITLES.find(([p]) => path === p || path.startsWith(p + "/"))?.[1] ?? "";
+  // The portal shown: the page's own, or (shared pages) the one last used.
+  const [lastPortal, setLastPortal] = useState<Portal>(lastPortalProp);
+  const own = portalOf(path);
+  if (own && own !== lastPortal) setLastPortal(own);
+  const portal: Portal = own ?? lastPortal;
+  // Each portal shows only its own notifications (and ones that belong to both).
+  const notices = allNotices.filter((n) => !n.href || (portalOf(n.href) ?? portal) === portal).slice(0, 15);
+  const unread = notices.filter((n) => !n.read).length;
 
   useEffect(() => {
     try { setTheme((localStorage.getItem("theme") as "light" | "dark" | null) ?? "system"); } catch {}
@@ -54,7 +69,11 @@ export function Topbar({
   };
 
   const iconBtn = "grid h-8 w-8 place-items-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink";
-  const create = [
+  const create = portal === "hrm" ? [
+    ["Leave request", "/leave-requests/new"],
+    ...(hrAdmin ? [["Attendance entry", "/attendance/new"]] : []),
+    ...(hrAdmin ? [["Employee", "/employees/new"], ["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"]] : []),
+  ] : [
     ["Lead", "/leads/new"], ["Account", "/accounts/new"], ["Contact", "/contacts/new"], ["Opportunity", "/opportunities/new"],
     ["Quote", "/quotes/new"], ["Case", "/cases/new"], ["Task", "/tasks/new"], ["Activity", "/activities/new"],
   ];
@@ -63,13 +82,13 @@ export function Topbar({
     <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-surface px-3 md:px-5">
       <form action="/search" className="relative w-full max-w-[300px]" onSubmit={(e) => { e.preventDefault(); const q = search.current?.value.trim(); if (q) router.push(`/search?q=${encodeURIComponent(q)}`); }}>
         <Icon name="search" size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
-        <input ref={search} name="q" type="search" placeholder="Search leads, opportunities…" aria-label="Search"
+        <input ref={search} name="q" type="search" placeholder={portal === "hrm" ? "Search employees, leave…" : "Search leads, opportunities…"} aria-label="Search"
           className="h-9 w-full rounded-md border border-line bg-surface-2 pl-8 pr-12 text-sm outline-none placeholder:text-ink-3 focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20" />
         <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1 text-[10px] text-ink-3 sm:block">Ctrl K</kbd>
       </form>
 
       <div className="ml-auto flex items-center gap-1">
-        {canWrite && (
+        {(canWrite || portal === "hrm") && (
           <details className="relative">
             <summary className={cx(iconBtn, "list-none cursor-pointer")} aria-label="Quick create"><Icon name="plus" /></summary>
             <div className="absolute right-0 z-30 mt-1 w-44 rounded-md border border-line bg-surface py-1 shadow-lg">
@@ -90,7 +109,7 @@ export function Topbar({
               <ul className="max-h-80 overflow-y-auto">
                 {notices.map((n) => (
                   <li key={n.id} className="border-b border-line last:border-0">
-                    <Link href={n.href ?? "/dashboard"} className="block px-3 py-2 text-sm hover:bg-surface-2">
+                    <Link href={n.href ?? (portal === "hrm" ? "/hrm" : "/dashboard")} className="block px-3 py-2 text-sm hover:bg-surface-2">
                       <span className={cx(!n.read && "font-medium")}>{n.title}</span>
                       <span className="block text-xs text-ink-3" suppressHydrationWarning>{dateTime(n.created_at)}</span>
                     </Link>

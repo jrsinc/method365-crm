@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@vladmandic/face-api": "1.7.15",
     "bcryptjs": "^3.0.3",
     "country-region-data": "4.1.0",
     "html-to-image": "1.11.13",

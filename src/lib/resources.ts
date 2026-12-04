@@ -5,8 +5,10 @@ import {
   PRICE_SEGMENTS, PRODUCT_STATUSES, PRODUCT_TYPES, QUOTE_STATUSES, SOURCING_STATUSES, SUPPLIER_CATEGORIES, SUPPLIER_STATUSES,
   TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES,
   WEB_FORM_FIELDS, type Permission,
+  ATTENDANCE_STATUSES, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, HOLIDAY_TYPES, LEAVE_STATUSES, LEAVE_TYPES,
 } from "./config";
 import { MATERIAL_ID_TYPES } from "./goods";
+import { HRM } from "./hrm-config";
 
 export type FieldType =
   | "text" | "email" | "phone" | "url" | "textarea" | "number" | "money" | "percent"
@@ -43,7 +45,8 @@ export type Field = {
 export type ResourceKey =
   | "leads" | "contacts" | "accounts" | "opportunities" | "catalogue" | "quotes" | "tasks" | "activities" | "forms"
   | "cases" | "campaigns" | "approvals" | "sourcing" | "suppliers" | "documents"
-  | "price-books" | "price-entries" | "supplier-prices" | "contracts" | "margin-floors" | "migration" | "tickets" | "sales-orders" | "purchase-orders";
+  | "price-books" | "price-entries" | "supplier-prices" | "contracts" | "margin-floors" | "migration" | "tickets" | "sales-orders" | "purchase-orders"
+  | "employees" | "departments" | "leave-requests" | "holidays" | "attendance" | "work-locations";
 
 /** Reference dropdowns that can create a missing record on the spot from just its name. */
 export const QUICK_ADD: ResourceKey[] = ["accounts", "suppliers", "contacts", "opportunities", "catalogue", "price-books"];
@@ -64,6 +67,8 @@ export type RelatedList = { resource: ResourceKey; fk: string; label: string };
 
 export type ResourceDef = {
   key: ResourceKey;
+  /** "hrm": an HRM portal record type (only shown in HRM; its own visibility rules, see records.ts). */
+  portal?: "hrm";
   table: string;
   label: string;
   singular: string;
@@ -644,7 +649,123 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },
+
+  /* ---------------- HRM portal ---------------- */
+  employees: {
+    key: "employees", table: "hr_employees", label: "Employees", singular: "Employee", portal: "hrm",
+    numberEntity: "employees", numberField: "number", ownerField: null, managePerm: "hr.manage",
+    titleSql: (a) => `TRIM(${a}.first_name || ' ' || COALESCE(${a}.last_name,''))`,
+    searchable: ["number", "first_name", "last_name", "job_title", "work_email", "phone"],
+    defaultSort: "first_name",
+    bulkFields: ["department_id", "status", "employment_type"],
+    fields: [
+      { name: "number", label: "Employee #", type: "text", readOnly: true, list: true },
+      { name: "first_name", label: "First name", type: "text", required: true },
+      { name: "last_name", label: "Last name", type: "text" },
+      { name: "user_id", label: "Login (user)", type: "user", help: "The person's sign-in. Links their leave and attendance to this record." },
+      { name: "department_id", label: "Department", type: "ref", ref: "departments", list: true, filter: true },
+      { name: "job_title", label: "Designation", type: "text", list: true },
+      { name: "manager_id", label: "Reports to", type: "user", list: true },
+      { name: "employment_type", label: "Employment type", type: "select", options: EMPLOYMENT_TYPES, default: "Full-time", filter: true },
+      { name: "status", label: "Status", type: "select", options: EMPLOYEE_STATUSES, default: "Active", required: true, list: true, filter: true },
+      { name: "joining_date", label: "Joining date", type: "date", list: true },
+      { name: "leaving_date", label: "Leaving date", type: "date" },
+      { name: "work_email", label: "Work email", type: "email" },
+      { name: "phone", label: "Phone", type: "phone" },
+      { name: "date_of_birth", label: "Date of birth", type: "date" },
+      { name: "location_id", label: "Check in only at", type: "ref", ref: "work-locations", help: "Leave empty to allow check-in at any work location." },
+      { name: "annual_leave_days", label: "Paid leave per year (days)", type: "number", default: HRM.defaultPaidLeave },
+      { name: "sick_leave_days", label: "Sick leave per year (days)", type: "number", default: 10 },
+      { name: "notes", label: "Notes", type: "textarea", full: true },
+    ],
+  },
+  departments: {
+    key: "departments", table: "hr_departments", label: "Departments", singular: "Department", portal: "hrm",
+    ownerField: null, managePerm: "hr.manage",
+    titleSql: (a) => `${a}.name`,
+    searchable: ["name", "description"],
+    defaultSort: "name",
+    related: [{ resource: "employees", fk: "department_id", label: "Employees" }],
+    fields: [
+      { name: "name", label: "Department", type: "text", required: true, list: true },
+      { name: "head_id", label: "Head of department", type: "user", list: true },
+      { name: "description", label: "Description", type: "textarea", full: true, list: true },
+    ],
+  },
+  "leave-requests": {
+    key: "leave-requests", table: "hr_leave", label: "Leave", singular: "Leave request", portal: "hrm",
+    ownerField: "owner_id",
+    titleSql: (a) => `COALESCE((SELECT u.name FROM users u WHERE u.id = ${a}.owner_id), '') || ' · ' || ${a}.leave_type`,
+    searchable: ["leave_type", "reason", "status"],
+    defaultSort: "start_date",
+    bulkFields: ["status"],
+    fields: [
+      { name: "owner_id", label: "Employee", type: "user", list: true, filter: true },
+      { name: "leave_type", label: "Leave type", type: "select", options: LEAVE_TYPES, default: "Paid leave", required: true, list: true, filter: true },
+      { name: "start_date", label: "From", type: "date", required: true, list: true },
+      { name: "end_date", label: "To", type: "date", required: true, list: true },
+      { name: "half_day", label: "Half day", type: "checkbox", help: "A half day: From and To are the same day; it counts as 0.5." },
+      { name: "days", label: "Working days", type: "number", list: true, help: "Left blank, it's counted for you: weekdays from From to To, not counting holidays." },
+      { name: "status", label: "Status", type: "select", options: LEAVE_STATUSES, default: "Pending", required: true, list: true, filter: true, help: "Their manager (Organogram) or HR approves or rejects it." },
+      { name: "reason", label: "Reason", type: "textarea", full: true },
+      { name: "decided_by", label: "Approved / rejected by", type: "user", readOnly: true },
+      { name: "decided_at", label: "Decided on", type: "datetime", readOnly: true },
+      { name: "decision_note", label: "Manager's note", type: "textarea", full: true },
+    ],
+  },
+  holidays: {
+    key: "holidays", table: "hr_holidays", label: "Holidays", singular: "Holiday", portal: "hrm",
+    ownerField: null, managePerm: "hr.manage",
+    titleSql: (a) => `${a}.name`,
+    searchable: ["name", "notes"],
+    defaultSort: "date",
+    fields: [
+      { name: "name", label: "Holiday", type: "text", required: true, list: true },
+      { name: "date", label: "Date", type: "date", required: true, list: true },
+      { name: "type", label: "Type", type: "select", options: HOLIDAY_TYPES, default: "Public holiday", list: true, filter: true },
+      { name: "notes", label: "Notes", type: "textarea", full: true },
+    ],
+  },
+  attendance: {
+    key: "attendance", table: "hr_attendance", label: "Attendance", singular: "Attendance entry", portal: "hrm",
+    ownerField: "owner_id",
+    titleSql: (a) => `COALESCE((SELECT u.name FROM users u WHERE u.id = ${a}.owner_id), '') || ' · ' || ${a}.date`,
+    searchable: ["date", "status", "notes"],
+    defaultSort: "date",
+    bulkFields: ["status"],
+    fields: [
+      { name: "owner_id", label: "Employee", type: "user", list: true, filter: true },
+      { name: "date", label: "Date", type: "date", required: true, list: true },
+      { name: "status", label: "Status", type: "select", options: ATTENDANCE_STATUSES, default: "Present", required: true, list: true, filter: true },
+      { name: "location_id", label: "Location", type: "ref", ref: "work-locations", list: true, filter: true },
+      { name: "check_in", label: "Check in", type: "text", list: true, help: "24-hour time, e.g. 09:00" },
+      { name: "check_out", label: "Check out", type: "text", list: true, help: "24-hour time, e.g. 17:30" },
+      { name: "hours", label: "Hours", type: "number", help: "Left blank, it's worked out from check in and check out." },
+      { name: "break_minutes", label: "Break (minutes)", type: "number", list: true },
+      { name: "net_hours", label: "Net hours", type: "number", list: true, readOnly: true },
+      { name: "daily_update", label: "Daily update", type: "textarea", full: true },
+      { name: "notes", label: "Notes", type: "textarea", full: true },
+    ],
+  },
+  "work-locations": {
+    key: "work-locations", table: "hr_locations", label: "Work locations", singular: "Work location", portal: "hrm",
+    ownerField: null, managePerm: "hr.manage",
+    titleSql: (a) => `${a}.name`,
+    searchable: ["name", "address"],
+    defaultSort: "name",
+    fields: [
+      { name: "name", label: "Location", type: "text", required: true, list: true },
+      { name: "radius_m", label: "Radius (metres)", type: "number", default: 200, required: true, list: true, help: "People can check in within this distance of the point below." },
+      { name: "latitude", label: "Latitude", type: "text", required: true, list: true, help: "e.g. 40.7128. Use \"Use my current location\" when you're there." },
+      { name: "longitude", label: "Longitude", type: "text", required: true, list: true, help: "e.g. -74.0060" },
+      { name: "address", label: "Address", type: "textarea", full: true, list: true },
+      { name: "notes", label: "Notes", type: "textarea", full: true },
+    ],
+  },
 };
+
+/** HRM portal record types. */
+export const HRM_KEYS: ResourceKey[] = ["employees", "departments", "leave-requests", "holidays", "attendance", "work-locations"];
 
 export const RELATABLE: ResourceKey[] = ["leads", "contacts", "accounts", "opportunities", "quotes", "cases", "campaigns"];
 

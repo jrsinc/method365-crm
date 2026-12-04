@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireUser, can } from "@/lib/auth/dal";
 import { getResource, RELATABLE, RESOURCES, type ResourceKey } from "@/lib/resources";
 import type { QuoteItemInput } from "@/lib/quote-lines";
-import { canCreate, getRecord, refOptions } from "@/lib/records";
+import { canAssign, canCreate, getRecord, refOptions } from "@/lib/records";
 import { saveRecord } from "@/lib/actions/records";
 import { formOptions, str, type SP } from "@/lib/page-helpers";
 import { RecordForm } from "@/components/record-form";
@@ -11,6 +11,7 @@ import { readEmailLink } from "@/lib/email-links";
 import { Card, Label, PageHeader, Select } from "@/components/ui";
 import { QuoteItems } from "@/components/quote-items";
 import { ProductLookup } from "@/components/product-lookup";
+import { LocationPicker } from "@/components/hrm/location-picker";
 import { all } from "@/lib/db";
 import { baseCurrency } from "@/lib/settings";
 import { GOODS_SQL, type GoodsInfo } from "@/lib/goods";
@@ -128,8 +129,8 @@ export default async function NewPage({ params, searchParams }: { params: Promis
           options={formOptions(def, user)}
           cancelHref={cancelHref}
           submitLabel={`Create ${def.singular.toLowerCase()}`}
-          canAssign={can(user, "records.assign") || def.key === "tasks"}
-          before={def.key === "catalogue" ? <ProductLookup /> : relatedPicker}
+          canAssign={canAssign(def, user)}
+          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : relatedPicker}
           after={quoteLines}
         />
       </Card>

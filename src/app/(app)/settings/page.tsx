@@ -27,6 +27,7 @@ const PERM_LABELS: Record<Permission, string> = {
   "forms.manage": "Web forms and review queue",
   "products.manage": "Product master and pricing",
   admin: "Administration",
+  "hr.manage": "HR administration (HRM)",
 };
 
 async function savePreferences(fd: FormData) {

@@ -32,6 +32,7 @@ export const ROLE_LABELS: Record<Role, string> = {
  *  forms.manage      – web forms module
  *  products.manage   – product catalogue
  *  admin             – users, security, numbering, currencies, audit log
+ *  hr.manage         – HRM: see and manage every employee, leave request and attendance record
  */
 export type Permission =
   | "records.read.all"
@@ -41,7 +42,8 @@ export type Permission =
   | "reports"
   | "forms.manage"
   | "products.manage"
-  | "admin";
+  | "admin"
+  | "hr.manage";
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[] | "*"> = {
   SUPER_ADMIN: "*",
@@ -112,6 +114,14 @@ export const PRODUCT_STATUSES = ["Active", "Discontinued", "Superseded", "On Hol
 export const MIGRATION_ENTITIES = ["account", "contact", "lead", "opportunity", "email", "activity", "quote", "document", "referenceData"];
 export const MIGRATION_STATUSES = ["Draft", "Trial load", "Reconciled", "Approved by the business", "Cut over", "Abandoned"];
 export const PRICE_SEGMENTS = ["All customers", "Hospital", "Distributor", "Wholesaler", "Retail", "Government"];
+/* ---------- HRM ---------- */
+export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Intern", "Consultant"];
+export const EMPLOYEE_STATUSES = ["Active", "On probation", "On notice", "Left"];
+export const LEAVE_TYPES = ["Paid leave", "Sick leave", "Casual leave", "Unpaid leave"];
+export const LEAVE_STATUSES = ["Pending", "Approved", "Rejected", "Cancelled"];
+export const HOLIDAY_TYPES = ["Public holiday", "Company holiday", "Optional holiday"];
+export const ATTENDANCE_STATUSES = ["Present", "Remote", "Half day", "Absent", "On leave"];
+
 export const TASK_STATUSES = ["Open", "In Progress", "Done", "Cancelled"];
 export const TASK_PRIORITIES = ["Low", "Normal", "High", "Urgent"];
 /** A task's type. "General" and "Other" tasks don't need to be linked to a customer record. */

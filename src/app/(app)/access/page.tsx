@@ -19,6 +19,7 @@ const PERMS: [Permission, string, string][] = [
   ["forms.manage", "Web forms and review queue", ""],
   ["products.manage", "Product master and pricing", "Others can add products only as Pending Approval."],
   ["admin", "Administration", "Users, roles, settings, audit log."],
+  ["hr.manage", "HR administration (HRM)", "See and manage every employee, leave request and attendance record. Others see their own and their team's."],
 ];
 
 export default async function Access({ searchParams }: { searchParams: Promise<SP> }) {

@@ -429,6 +429,78 @@ CREATE INDEX IF NOT EXISTS idx_activities_related ON activities(related_type, re
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
 CREATE INDEX IF NOT EXISTS idx_activities_when ON activities(occurred_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due_date);
+
+-- HRM portal
+CREATE TABLE IF NOT EXISTS hr_departments (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, head_id TEXT REFERENCES users(id) ON DELETE SET NULL, description TEXT,
+  deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_employees (
+  id TEXT PRIMARY KEY, number TEXT, first_name TEXT NOT NULL, last_name TEXT,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL, department_id TEXT REFERENCES hr_departments(id) ON DELETE SET NULL,
+  job_title TEXT, manager_id TEXT REFERENCES users(id) ON DELETE SET NULL, employment_type TEXT, status TEXT NOT NULL DEFAULT 'Active',
+  joining_date TEXT, leaving_date TEXT, work_email TEXT, phone TEXT, date_of_birth TEXT, address TEXT,
+  emergency_contact TEXT, emergency_phone TEXT, annual_leave_days REAL, sick_leave_days REAL, notes TEXT,
+  deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_leave (
+  id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, leave_type TEXT NOT NULL,
+  start_date TEXT NOT NULL, end_date TEXT NOT NULL, days REAL, reason TEXT, status TEXT NOT NULL DEFAULT 'Pending',
+  decided_by TEXT REFERENCES users(id) ON DELETE SET NULL, decided_at TEXT, decision_note TEXT,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_holidays (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, date TEXT NOT NULL, type TEXT, notes TEXT, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_attendance (
+  id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, date TEXT NOT NULL,
+  check_in TEXT, check_out TEXT, hours REAL, status TEXT NOT NULL DEFAULT 'Present', notes TEXT,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_hr_employees_user ON hr_employees(user_id);
+CREATE INDEX IF NOT EXISTS idx_hr_leave_owner ON hr_leave(owner_id, start_date);
+CREATE INDEX IF NOT EXISTS idx_hr_leave_dates ON hr_leave(start_date, end_date);
+CREATE INDEX IF NOT EXISTS idx_hr_attendance_owner ON hr_attendance(owner_id, date);
+CREATE INDEX IF NOT EXISTS idx_hr_holidays_date ON hr_holidays(date);
+CREATE TABLE IF NOT EXISTS hr_locations (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT, latitude REAL, longitude REAL, radius_m REAL NOT NULL DEFAULT 200,
+  notes TEXT, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Face ID: the enrolled face samples (128 numbers each). Never sent to the browser.
+CREATE TABLE IF NOT EXISTS hr_faces (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, descriptors TEXT NOT NULL, samples INTEGER NOT NULL,
+  enrolled_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_breaks (
+  id TEXT PRIMARY KEY, attendance_id TEXT NOT NULL REFERENCES hr_attendance(id) ON DELETE CASCADE,
+  owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, kind TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT,
+  minutes REAL, overrun_notified INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS hr_location_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, attendance_id TEXT NOT NULL REFERENCES hr_attendance(id) ON DELETE CASCADE,
+  at TEXT NOT NULL DEFAULT (datetime('now')), kind TEXT NOT NULL, lat REAL, lng REAL, accuracy REAL, distance_m REAL, note TEXT
+);
+-- Check-in / check-out snapshots, kept for audit.
+CREATE TABLE IF NOT EXISTS hr_photos (
+  id TEXT PRIMARY KEY, attendance_id TEXT NOT NULL REFERENCES hr_attendance(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+  data BLOB NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- Personal and emergency details: seen only by the employee, their own manager and HR.
+CREATE TABLE IF NOT EXISTS hr_personal (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, blood_group TEXT, local_address TEXT, permanent_address TEXT,
+  same_as_local INTEGER NOT NULL DEFAULT 0, contacts TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_by TEXT REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_hr_breaks_att ON hr_breaks(attendance_id);
+CREATE INDEX IF NOT EXISTS idx_hr_events_att ON hr_location_events(attendance_id, id);
+CREATE INDEX IF NOT EXISTS idx_hr_photos_att ON hr_photos(attendance_id);
+INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('employees', 'EMP-', 1, 4);
 `;
 
 const g = globalThis as unknown as { __crmDb?: DatabaseSync };
@@ -448,6 +520,8 @@ export function getDb(): DatabaseSync {
   migrate(db);
   // Start the nightly automatic backup once per server process.
   if (DB_PATH !== ":memory:") setTimeout(() => { void import("./backup").then((m) => m.startAutoBackup()).catch((e) => console.error("[backup]", e)); }, 0);
+  // HRM: "tracking lost" and break-overrun alerts, checked every minute.
+  if (DB_PATH !== ":memory:") setTimeout(() => { void import("./hrm-jobs").then((m) => m.startHrmJobs()).catch((e) => console.error("[hrm-jobs]", e)); }, 0);
   return db;
 }
 
@@ -464,6 +538,15 @@ export function closeDb() {
 /** Bring an existing database up to date without losing data. Safe to run on every start. */
 function migrate(db: DatabaseSync) {
   const cols = (t: string) => (db.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name);
+  // HRM: check-in location, face snapshots, breaks and tracking on each attendance entry.
+  const hac = cols("hr_attendance");
+  for (const [c, t] of [["location_id", "TEXT"], ["check_in_at", "TEXT"], ["check_out_at", "TEXT"], ["in_lat", "REAL"], ["in_lng", "REAL"], ["in_accuracy", "REAL"],
+    ["out_lat", "REAL"], ["out_lng", "REAL"], ["out_accuracy", "REAL"], ["daily_update", "TEXT"], ["break_minutes", "REAL"], ["net_hours", "REAL"],
+    ["away", "INTEGER NOT NULL DEFAULT 0"], ["away_count", "INTEGER NOT NULL DEFAULT 0"], ["last_ping_at", "TEXT"], ["tracking_lost", "INTEGER NOT NULL DEFAULT 0"]]) {
+    if (!hac.includes(c)) db.exec(`ALTER TABLE hr_attendance ADD COLUMN ${c} ${t}`);
+  }
+  if (!cols("hr_leave").includes("half_day")) db.exec("ALTER TABLE hr_leave ADD COLUMN half_day INTEGER NOT NULL DEFAULT 0");
+  if (!cols("hr_employees").includes("location_id")) db.exec("ALTER TABLE hr_employees ADD COLUMN location_id TEXT REFERENCES hr_locations(id) ON DELETE SET NULL");
   // Super Admins can deactivate a record (hidden from lists and pickers, kept, can be reactivated) or delete it
   // (removed, with a copy and the reason kept in deleted_records).
   for (const t of new Set(Object.values(RESOURCES).map((d) => d.table))) {

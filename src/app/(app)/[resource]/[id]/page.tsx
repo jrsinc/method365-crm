@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { AttendanceAudit } from "@/components/hrm/attendance-audit";
 import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { moduleOf } from "@/lib/roles";
@@ -147,6 +148,7 @@ export default async function DetailPage({ params, searchParams }: { params: Pro
         </>}
         side={<>
           {def.key === "leads" && <ConvertPanel row={row} editable={editable} user={user} />}
+          {def.key === "attendance" && <AttendanceAudit id={id} />}
           {def.timeline && <TaskPanel def={def} id={id} user={user} />}
           {def.timeline && <Timeline def={def} id={id} user={user} self={self} />}
           <Card title="Record info">

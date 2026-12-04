@@ -5,12 +5,17 @@ import { useEffect, useState } from "react";
 import { cx } from "./ui";
 import { Icon } from "./icons";
 import { PROVIDED_BY } from "@/lib/config";
+import { PORTAL_HOME, PORTAL_NAME, portalOf, rememberPortal, type Portal } from "@/lib/portal";
 
 type Perms = { reports: boolean; bulk: boolean; forms: boolean; admin: boolean; products: boolean; superAdmin: boolean; reviews?: boolean };
 type Item = { href: string; label: string; icon: string; show?: boolean; match?: string[]; badge?: number };
 
-export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendingReviews = 0, openTickets = 0, company }: {
+export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendingReviews = 0, openTickets = 0, company, portal: lastPortal = "crm", canSwitch = true }: {
   perms: Perms; appName: string; version: string; envLabel: string;
+  /** The portal last used (cookie): shown on pages both portals share. */
+  portal?: Portal;
+  /** False when the user's role has no HRM module at all. */
+  canSwitch?: boolean;
   /** The customer company's name and logo URL, when set. */
   company?: { name: string; logo: string | null };
   /** Links the user's access role can't open. */
@@ -21,6 +26,13 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
   openTickets?: number;
 }) {
   const path = usePathname();
+  const [stored, setStored] = useState<Portal>(lastPortal);
+  // HRM pages show the HRM menu, CRM pages the CRM menu; shared pages (Settings, Search…) keep the last one.
+  const own = portalOf(path);
+  if (own && own !== stored) setStored(own);
+  const portal: Portal = own ?? (canSwitch ? stored : "crm");
+  const other: Portal = portal === "crm" ? "hrm" : "crm";
+  useEffect(() => { if (own) rememberPortal(own); }, [own]);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
@@ -33,7 +45,48 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     });
   };
 
-  const groups: { title?: string; items: Item[] }[] = [
+  const hrmGroups: { title?: string; items: Item[] }[] = [
+    {
+      title: "Workspace",
+      items: [
+        { href: "/hrm", label: "Dashboard", icon: "home" },
+        { href: "/availability", label: "Who's available", icon: "users" },
+        { href: "/team-calendar", label: "Team calendar", icon: "calendar" },
+        { href: "/directory", label: "Team directory", icon: "contact" },
+      ],
+    },
+    {
+      title: "Time & attendance",
+      items: [
+        { href: "/attendance", label: "Attendance", icon: "clock" },
+        { href: "/leave-requests", label: "Leave", icon: "calendar" },
+        { href: "/holidays", label: "Holidays", icon: "flag" },
+      ],
+    },
+    {
+      title: "Records",
+      items: [
+        { href: "/my-details", label: "My details", icon: "file" },
+        { href: "/face-id", label: "Face ID", icon: "shield" },
+      ],
+    },
+    {
+      title: "Administration",
+      items: [
+        { href: "/employees", label: "Employees", icon: "users" },
+        { href: "/departments", label: "Departments", icon: "building" },
+        { href: "/work-locations", label: "Locations", icon: "pin" },
+        { href: "/organogram", label: "Organogram", icon: "grid" },
+        { href: "/change-reviews", label: "Edit reviews", icon: "stamp", badge: pendingReviews, show: perms.reviews !== false },
+        { href: "/access", label: "Access roles", icon: "shield", show: perms.superAdmin },
+        { href: "/audit-logs", label: "Audit Logs", icon: "shield", show: perms.admin },
+        { href: "/settings", label: "Settings", icon: "gear", match: ["/settings", "/admin", "/profile"] },
+      ],
+    },
+    { title: "Help", items: [{ href: "/tickets", label: perms.superAdmin ? "Support tickets" : "Raise a ticket", icon: "lifebuoy", badge: openTickets }] },
+  ];
+
+  const crmGroups: { title?: string; items: Item[] }[] = [
     {
       items: [
         { href: "/dashboard", label: "Home", icon: "home" },
@@ -107,6 +160,8 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     },
   ];
 
+  const groups = portal === "hrm" ? hrmGroups : crmGroups;
+
   const isActive = (it: Item) => {
     if (it.href === "/leads") return path === "/leads" || (path.startsWith("/leads/") && !path.startsWith("/leads/review-queue"));
     return (it.match ?? [it.href]).some((m) => path === m || path.startsWith(m + "/"));
@@ -116,7 +171,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     <div className={cx("no-print bg-nav text-nav-ink md:sticky md:top-0 md:h-dvh", collapsed ? "md:w-[64px]" : "md:w-[232px]")}>
       <aside className="flex h-full flex-col">
         <div className={cx("flex shrink-0 items-center justify-between gap-2 px-4", company?.logo && !collapsed ? "py-3" : "h-14")}>
-          <Link href="/dashboard" className="min-w-0 font-semibold text-white" title={company?.logo ? `${company.name || "Company"} · ${PROVIDED_BY}` : appName}>
+          <Link href={PORTAL_HOME[portal]} className="min-w-0 font-semibold text-white" title={company?.logo ? `${company.name || "Company"} · ${PROVIDED_BY}` : appName}>
             {company?.logo ? (
               // The customer company's logo (Company branding), on white so any logo reads on the dark menu,
               // with the Method365 credit under it.
@@ -142,7 +197,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
             <Icon name="menu" />
           </button>
         </div>
-        <nav className={cx("min-h-0 flex-1 overflow-y-auto px-2 pb-3", open ? "block" : "hidden md:block")} onClick={() => setOpen(false)} aria-label="Main">
+        <nav className={cx("min-h-0 flex-1 overflow-y-auto px-2 pb-3", open ? "block" : "hidden md:block")} onClick={() => setOpen(false)} aria-label={`${PORTAL_NAME[portal]} menu`}>
           {groups.map((g, i) => {
             const items = g.items.filter((it) => it.show !== false && !hidden.includes(it.href));
             if (!items.length) return null;
@@ -174,11 +229,29 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
             );
           })}
         </nav>
+        {canSwitch && (
+          // Moves to the other portal's home page; its menu, search and notifications replace this one's.
+          <div className={cx("shrink-0 border-t border-white/10 px-2 py-2", open ? "block" : "hidden md:block")}>
+            <Link
+              href={PORTAL_HOME[other]}
+              onClick={() => { rememberPortal(other); setStored(other); setOpen(false); }}
+              title={collapsed ? `Switch to ${PORTAL_NAME[other]}` : undefined}
+              aria-label={`Switch to ${PORTAL_NAME[other]}`}
+              className={cx(
+                "flex items-center gap-2.5 rounded-md border border-white/20 px-2.5 py-2 text-[13px] font-medium text-white hover:bg-white/10",
+                collapsed && "justify-center px-0",
+              )}
+            >
+              <Icon name="swap" size={16} className="shrink-0" />
+              {!collapsed && <span className="truncate">Switch to {PORTAL_NAME[other]}</span>}
+            </Link>
+          </div>
+        )}
         <div className="hidden shrink-0 items-center gap-2 border-t border-white/10 px-4 py-3 text-[11px] text-nav-muted md:flex">
           <button onClick={toggle} className="rounded p-1 hover:bg-white/10 hover:text-white" aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>
             <Icon name="panel" size={15} />
           </button>
-          {!collapsed && <span className="truncate">{envLabel ? `${envLabel} • ` : ""}{version}</span>}
+          {!collapsed && <span className="truncate">{PORTAL_NAME[portal]} • {envLabel ? `${envLabel} • ` : ""}{version}</span>}
         </div>
       </aside>
     </div>

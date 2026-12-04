@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { AttendanceReport } from "@/components/hrm/attendance-report";
 import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { moduleOf } from "@/lib/roles";
@@ -26,6 +27,8 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const def = getResource(resource);
   if (!def) notFound();
   const user = await requireModule(moduleOf(def.key));
+  // HRM attendance has its own report (dates, breaks, net hours, alerts, face snapshots, daily updates).
+  if (def.key === "attendance") return <AttendanceReport user={user} sp={sp} canAdd={canCreate(def, user)} />;
   const base = `/${def.key}`;
 
   const filters: Record<string, string> = {};

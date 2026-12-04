@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { PORTAL_COOKIE, PORTAL_HOME, readPortal } from "../portal";
 import { get, run } from "../db";
 import { getSecuritySettings } from "../settings";
 import { audit } from "../audit";
@@ -87,7 +88,8 @@ async function afterLogin() {
   const jar = await cookies();
   const next = jar.get("m365_after_login")?.value ?? "";
   if (next) jar.delete("m365_after_login");
-  return next === "/addin/connect" ? next : "/dashboard";
+  // Otherwise the portal used last (CRM or HRM).
+  return next === "/addin/connect" ? next : PORTAL_HOME[readPortal(jar.get(PORTAL_COOKIE)?.value)];
 }
 
 export async function submitEmail(_: LoginState, form: FormData): Promise<LoginState> {

@@ -17,11 +17,12 @@ export function appUrl() {
  * Safe inside a database transaction: the row is written now, the email goes out right after,
  * and a failed email never breaks the action that caused it.
  */
-export function notify(userId: string, title: string, href: string | null, opts: { heading?: string; details?: string } = {}) {
+/** `email: false`: only in the bell menu (and as a browser alert), no email: for frequent events like check-ins. */
+export function notify(userId: string, title: string, href: string | null, opts: { heading?: string; details?: string; email?: boolean } = {}) {
   const t = title.slice(0, 200);
   run("INSERT INTO notifications (user_id, title, href) VALUES (?, ?, ?)", userId, t, href);
   const u = get<{ name: string; email: string | null; active: number }>("SELECT name, email, active FROM users WHERE id = ?", userId);
-  if (!u?.email || !u.active) return;
+  if (!u?.email || !u.active || opts.email === false) return;
   const first = u.name.trim().split(/\s+/)[0] || "there";
   const text = `Hi ${first},\n\n${t}${opts.details ? `\n\n${opts.details}` : ""}`;
   const button = href ? { label: "Open in CRM", href: `${appUrl()}${href.startsWith("/") ? href : `/${href}`}` } : null;

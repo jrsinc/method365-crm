@@ -6,6 +6,8 @@ import { getResource, RESOURCES, type Field, type ResourceDef, type ResourceKey 
 import { stageProbability } from "./stage-prob";
 import { nextNumber, baseCurrency } from "./settings";
 import { moduleLevel } from "./roles";
+import { HRM } from "./hrm-config";
+import { alertRecipients, localToday } from "./hrm";
 import { isCustomOption } from "./picklists";
 import { accountAddress } from "./addresses";
 import { countryName } from "./geo";
@@ -19,7 +21,18 @@ export const PAGE_SIZE = 25;
 /** Super Admins (and roles given "See every record" on Access roles) see everyone's records. */
 export const seesAll = (user: SessionUser) => user.role === "SUPER_ADMIN" || can(user, "records.read.all");
 
+/** HRM: Super Admins and roles with "HR administration" see and manage every HR record. */
+export const hrAdmin = (user: SessionUser) => user.role === "SUPER_ADMIN" || can(user, "hr.manage");
+
+/** Who may set a record's owner (for HRM: the employee) to someone else. */
+export function canAssign(def: ResourceDef, user: SessionUser) {
+  if (def.portal === "hrm") return hrAdmin(user);
+  return can(user, "records.assign") || def.key === "tasks";
+}
+
 export function canReadAll(def: ResourceDef, user: SessionUser) {
+  // HRM: departments and holidays are for everyone; people, leave and attendance only for HR (others: own and team's).
+  if (def.portal === "hrm") return hrAdmin(user) || (!!def.managePerm && def.key !== "employees");
   // Accounts: everyone sees the whole company list; editing is still limited by canEdit (owner, creator, their managers).
   if (def.key === "tickets") return user.role === "SUPER_ADMIN";
   return !def.ownerField || !!def.managePerm || def.key === "accounts" || seesAll(user);
@@ -33,6 +46,13 @@ export const TEAM_SQL = `WITH RECURSIVE team(id) AS (SELECT id FROM users WHERE 
 
 export function scopeSql(def: ResourceDef, user: SessionUser, alias = "t"): { sql: string; params: Params } {
   if (level(def, user) === "none") return { sql: "1=0", params: [] };
+  if (def.portal === "hrm" && !canReadAll(def, user)) {
+    // Their own employee record, leave and attendance, plus their team's (Organogram) and people who report to them.
+    if (def.key === "employees") {
+      return { sql: `(${alias}.user_id = ? OR ${alias}.manager_id = ? OR ${alias}.user_id IN (${TEAM_SQL}))`, params: [user.id, user.id, user.id] };
+    }
+    return { sql: `(${alias}.owner_id = ? OR ${alias}.owner_id IN (${TEAM_SQL}))`, params: [user.id, user.id] };
+  }
   if (def.key === "tasks") {
     // Tasks: Super Admins see all; everyone else sees tasks assigned to them, assigned by them,
     // and (managers) tasks assigned to anyone in their team.
@@ -62,6 +82,9 @@ export function canCreate(def: ResourceDef, user: SessionUser) {
   // Anyone who can open Support tickets may raise one, even with a view-only role.
   if (def.key === "tickets") return level(def, user) !== "none";
   if (level(def, user) === "none" || level(def, user) === "view") return false;
+  // HRM: anyone can ask for leave and log attendance; employees, departments and holidays are HR's.
+  // Attendance is recorded by checking in and out (location + face); only HR adds entries by hand.
+  if (def.portal === "hrm") return def.managePerm || def.key === "attendance" ? hrAdmin(user) : true;
   return def.managePerm ? can(user, def.managePerm) : can(user, "records.write");
 }
 
@@ -69,6 +92,13 @@ export function canEdit(def: ResourceDef, user: SessionUser, row: Row) {
   // A ticket: the person who raised it, and Super Admins.
   if (def.key === "tickets") return level(def, user) !== "none" && (user.role === "SUPER_ADMIN" || row.created_by === user.id);
   if (level(def, user) === "none" || level(def, user) === "view") return false;
+  if (def.portal === "hrm") {
+    if (hrAdmin(user)) return true;
+    if (def.managePerm) return false;
+    // Their own leave, and (managers) their team's leave and attendance. Nobody edits their own attendance.
+    if (def.key === "attendance") return inMyTeam(user, row.owner_id);
+    return row.owner_id === user.id || inMyTeam(user, row.owner_id);
+  }
   if (def.managePerm) return can(user, def.managePerm);
   if (!can(user, "records.write")) return false;
   // A task can be changed by whoever can see it: its assignee, who assigned it, their managers, Super Admins.
@@ -396,6 +426,141 @@ export function recalcQuote(quoteId: string) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/* ---------- HRM rules ---------- */
+
+const HHMM = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
+const minutes = (t: string) => { const m = HHMM.exec(t)!; return Number(m[1]) * 60 + Number(m[2]); };
+
+/** Weekdays from start to end (inclusive), not counting HRM holidays. */
+export function workingDays(start: string, end: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return null;
+  const off = new Set(all<{ date: string }>("SELECT date FROM hr_holidays WHERE date BETWEEN ? AND ? AND deactivated_at IS NULL", start, end).map((h) => h.date));
+  let n = 0;
+  for (let d = new Date(`${start}T00:00:00Z`); d.toISOString().slice(0, 10) <= end && n < 400; d.setUTCDate(d.getUTCDate() + 1)) {
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6 && !off.has(d.toISOString().slice(0, 10))) n++;
+  }
+  return n;
+}
+
+/** Leave approval, day counts, attendance times and one-login-per-employee. */
+function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, string | number | null>, before: Row | null, errors: FieldErrors) {
+  if (def.key === "leave-requests") {
+    const start = String(data.start_date ?? before?.start_date ?? "");
+    const end = String(data.end_date ?? before?.end_date ?? "");
+    if (start && end && end < start) errors.end_date = "The To date can't be before the From date.";
+    const owner = String(data.owner_id ?? before?.owner_id ?? user.id);
+    // HR, or the person's manager (anyone above them in the Organogram), approves. Nobody approves their own leave,
+    // except a Super Admin (there may be no one above them).
+    const approver = owner !== user.id ? hrAdmin(user) || inMyTeam(user, owner) : user.role === "SUPER_ADMIN";
+    const datesChanged = !!before && (start !== before.start_date || end !== before.end_date);
+    const halfDay = Number(data.half_day ?? before?.half_day ?? 0) === 1;
+    if (halfDay && start && end && start !== end) errors.end_date = "A half day is one day: make From and To the same date.";
+    // Counted for you when left blank, and again when the dates change and the day count was not changed by hand.
+    // Weekends and holidays don't count; a half day counts 0.5.
+    const daysGiven = "days" in data;
+    const halfChanged = !!before && "half_day" in data && Number(data.half_day) !== Number(before.half_day ?? 0);
+    if (halfDay) data.days = start === end && workingDays(start, end) ? 0.5 : 0;
+    else if ((!before && data.days == null) || (daysGiven && data.days == null) || halfChanged || (datesChanged && (daysGiven ? data.days : before!.days) === before!.days)) data.days = workingDays(start, end);
+    if (!errors.end_date && start && end && data.days === 0) errors.end_date = "These dates are all weekends or holidays, so no leave is needed.";
+    if (!approver) {
+      if ("decision_note" in data) data.decision_note = (before?.decision_note as string) ?? null;
+      if (!before) data.status = "Pending";
+      else if (data.status != null && data.status !== before.status && data.status !== "Cancelled") {
+        errors.status = owner === user.id ? "Your manager or HR approves or rejects your leave. You can cancel it." : "Only their manager or HR can change this.";
+      } else if (data.status === "Cancelled" && before.status === "Approved" && String(before.start_date) <= localToday()) {
+        errors.status = "This leave has already started, so it can't be cancelled here. Ask your manager or HR.";
+      } else if (before.status === "Approved" && datesChanged) data.status = "Pending"; // new dates need approving again
+    }
+    const status = String(data.status ?? before?.status ?? "");
+    const type = String(data.leave_type ?? before?.leave_type ?? "");
+    const live = status === "Pending" || status === "Approved";
+    const changed = !before || datesChanged || halfChanged || type !== before.leave_type || status !== before.status;
+    if (live && changed && start && end && !errors.end_date) {
+      // No two leave requests for the same days.
+      const clash = get<{ start_date: string; end_date: string; status: string }>(
+        `SELECT start_date, end_date, status FROM hr_leave WHERE owner_id = ? AND id <> ? AND status IN ('Pending','Approved')
+           AND deactivated_at IS NULL AND start_date <= ? AND end_date >= ? LIMIT 1`, owner, String(before?.id ?? ""), end, start);
+      if (clash) errors.start_date = `This overlaps a ${clash.status.toLowerCase()} request (${clash.start_date} to ${clash.end_date}).`;
+      // Paid leave can't go over the yearly balance (approved leave this year).
+      if (type === "Paid leave" && !clash) {
+        const allowance = get<{ a: number | null }>("SELECT annual_leave_days a FROM hr_employees WHERE user_id = ? AND deactivated_at IS NULL", owner)?.a ?? HRM.defaultPaidLeave;
+        const used = get<{ d: number }>(
+          `SELECT COALESCE(SUM(days), 0) d FROM hr_leave WHERE owner_id = ? AND id <> ? AND status = 'Approved' AND leave_type = 'Paid leave'
+             AND substr(start_date, 1, 4) = ? AND deactivated_at IS NULL`, owner, String(before?.id ?? ""), start.slice(0, 4))!.d;
+        const want = Number(data.days ?? before?.days ?? 0);
+        if (used + want > allowance) {
+          errors.start_date = `Not enough paid leave: ${Math.max(0, allowance - used)} of ${allowance} days left in ${start.slice(0, 4)}, and this needs ${want}.`;
+        }
+      }
+    }
+    if (["Approved", "Rejected"].includes(status) && (!before || status !== before.status)) {
+      data.decided_by = user.id;
+      data.decided_at = now();
+    }
+  }
+  if (def.key === "work-locations") {
+    for (const [k, max] of [["latitude", 90], ["longitude", 180]] as const) {
+      if (!(k in data) || data[k] == null) continue;
+      const n = Number(String(data[k]).replace(/\s/g, ""));
+      if (!Number.isFinite(n) || Math.abs(n) > max) errors[k] = `Enter a number between -${max} and ${max}.`;
+      else data[k] = Math.round(n * 1e6) / 1e6;
+    }
+    if (data.radius_m != null && (Number(data.radius_m) < 10 || Number(data.radius_m) > 10000)) errors.radius_m = "Use 10 to 10,000 metres.";
+  }
+  if (def.key === "attendance") {
+    for (const k of ["check_in", "check_out"]) {
+      const v = data[k];
+      if (v == null || v === "") continue;
+      if (!HHMM.test(String(v))) { errors[k] = "Use 24-hour time, e.g. 09:00."; continue; }
+      const m = minutes(String(v));
+      data[k] = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    }
+    const ci = String(data.check_in ?? before?.check_in ?? ""), co = String(data.check_out ?? before?.check_out ?? "");
+    const timesChanged = !before || ci !== (before.check_in ?? "") || co !== (before.check_out ?? "");
+    const hoursGiven = "hours" in data;
+    const recount = (!before && data.hours == null) || (hoursGiven && data.hours == null) || (!!before && timesChanged && (hoursGiven ? data.hours : before.hours) === before.hours);
+    if (recount && HHMM.test(ci) && HHMM.test(co)) {
+      const diff = minutes(co) - minutes(ci);
+      if (diff < 0) errors.check_out = "Check out is before check in.";
+      else data.hours = Math.round((diff / 60) * 100) / 100;
+    }
+    // Net hours: worked hours less breaks.
+    const hours = data.hours ?? before?.hours, brk = Number(data.break_minutes ?? before?.break_minutes ?? 0) || 0;
+    if (hours != null && ("hours" in data || "break_minutes" in data || !before)) data.net_hours = Math.max(0, Math.round((Number(hours) - brk / 60) * 100) / 100);
+    const owner = String(data.owner_id ?? before?.owner_id ?? user.id), date = String(data.date ?? before?.date ?? "");
+    if (date && get("SELECT 1 FROM hr_attendance WHERE owner_id = ? AND date = ? AND id <> ? AND deactivated_at IS NULL", owner, date, String(before?.id ?? ""))) {
+      errors.date = "There's already an attendance entry for this person on this day. Open that one to change it.";
+    }
+  }
+  if (def.key === "employees" && data.user_id) {
+    const other = get<{ n: string }>("SELECT TRIM(first_name || ' ' || COALESCE(last_name,'')) n FROM hr_employees WHERE user_id = ? AND id <> ?", String(data.user_id), String(before?.id ?? ""));
+    if (other) errors.user_id = `This login already belongs to ${other.n}.`;
+  }
+}
+
+/** Leave: the manager (or HR) hears about a new request; the employee hears when it's approved or rejected. */
+function leaveNotify(user: SessionUser, id: string, data: Record<string, string | number | null>, before: Row | null) {
+  const r = get<{ owner_id: string | null; leave_type: string; start_date: string; end_date: string; days: number | null; status: string; name: string | null; manager_id: string | null }>(
+    `SELECT l.owner_id, l.leave_type, l.start_date, l.end_date, l.days, l.status, u.name, u.manager_id
+       FROM hr_leave l LEFT JOIN users u ON u.id = l.owner_id WHERE l.id = ?`, id);
+  if (!r || !r.owner_id) return;
+  const when = r.start_date === r.end_date ? r.start_date : `${r.start_date} to ${r.end_date}`;
+  const days = r.days != null ? ` (${r.days} working day${r.days === 1 ? "" : "s"})` : "";
+  const href = `/leave-requests/${id}`;
+  const newPending = r.status === "Pending" && (!before || before.status !== "Pending" || before.start_date !== r.start_date || before.end_date !== r.end_date);
+  if (newPending) {
+    for (const m of alertRecipients(r.owner_id)) {
+      if (m === user.id || m === r.owner_id) continue;
+      notify(m, `${r.name ?? "Someone"} asked for ${r.leave_type.toLowerCase()}: ${when}${days}`, href, { heading: "Leave request to approve" });
+    }
+  }
+  if (before && data.status != null && data.status !== before.status && ["Approved", "Rejected"].includes(String(data.status)) && r.owner_id !== user.id) {
+    notify(r.owner_id, `${user.name} ${String(data.status).toLowerCase()} your ${r.leave_type.toLowerCase()}: ${when}${days}`, href,
+      { heading: `Your leave was ${String(data.status).toLowerCase()}` });
+  }
+}
+
 /* ---------- writes ---------- */
 
 export type SaveResult = { ok: true; id: string } | { ok: false; errors: FieldErrors; error?: string };
@@ -410,9 +575,10 @@ export function insertRecord(
   const errors: FieldErrors = {};
   if (def.ownerField) {
     // Anyone who can write may assign a task to a colleague; other records need the assign permission.
-    if (!data[def.ownerField] || (!can(user, "records.assign") && def.key !== "tasks")) data[def.ownerField] = user.id;
+    if (!data[def.ownerField] || !canAssign(def, user)) data[def.ownerField] = user.id;
   }
   checkRefs(def, user, data, errors);
+  hrmRules(def, user, data, null, errors);
   checkMaterialId(def, data, null, errors);
   if (def.key === "quotes" && user.role !== "SUPER_ADMIN" && DISCOUNT_GATED.includes(String(data.status ?? "")) && discountNeedsApproval({}, Number(data.discount_pct) || 0)) {
     errors.status = "A quote with a discount starts as Draft or Submitted; it can move on once the discount is approved.";
@@ -434,6 +600,7 @@ export function insertRecord(
     if (def.key === "tasks" && data.owner_id && data.owner_id !== user.id) {
       notify(String(data.owner_id), `${user.name} assigned you a task: ${String(data.title ?? "")}`, `/tasks/${id}`, { heading: "New task for you" });
     }
+    if (def.key === "leave-requests") leaveNotify(user, id, data, null);
     return { ok: true as const, id };
   });
 }
@@ -474,12 +641,13 @@ export function updateRecord(
 ): SaveResult {
   const data = { ...input };
   const errors: FieldErrors = {};
-  if (def.ownerField && def.ownerField in data && !can(user, "records.assign") && def.key !== "tasks") delete data[def.ownerField];
+  if (def.ownerField && def.ownerField in data && !canAssign(def, user)) delete data[def.ownerField];
   if (def.key === "tasks" && data.owner_id && data.owner_id !== before.owner_id && data.owner_id !== user.id) {
     notify(String(data.owner_id), `${user.name} assigned you a task: ${String(data.title ?? before.title ?? "")}`, `/tasks/${before.id}`, { heading: "New task for you" });
   }
   if (def.ownerField && def.ownerField in data && !data[def.ownerField]) data[def.ownerField] = before[def.ownerField] as string;
   checkRefs(def, user, data, errors);
+  hrmRules(def, user, data, before, errors);
   checkMaterialId(def, data, before.id as string, errors);
   if (def.key === "quotes" && user.role !== "SUPER_ADMIN" && data.status != null && data.status !== before.status && DISCOUNT_GATED.includes(String(data.status))) {
     // A discount above the limit must be approved by a manager before the quote moves forward.
@@ -497,6 +665,7 @@ export function updateRecord(
     );
   }
   if (def.key === "quotes") recalcQuote(before.id as string);
+  if (def.key === "leave-requests") leaveNotify(user, before.id as string, data, before);
   return { ok: true, id: before.id as string };
 }
 

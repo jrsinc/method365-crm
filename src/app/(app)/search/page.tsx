@@ -1,6 +1,8 @@
 import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/dal";
-import { RESOURCES, type ResourceKey } from "@/lib/resources";
+import { HRM_KEYS, RESOURCES, type ResourceKey } from "@/lib/resources";
+import { cookies } from "next/headers";
+import { PORTAL_COOKIE, readPortal } from "@/lib/portal";
 import { listRecords } from "@/lib/records";
 import { str, type SP } from "@/lib/page-helpers";
 import { Badge, Card, Empty, PageHeader } from "@/components/ui";
@@ -11,7 +13,9 @@ const KEYS: ResourceKey[] = ["leads", "contacts", "accounts", "opportunities", "
 export default async function Search({ searchParams }: { searchParams: Promise<SP> }) {
   const q = str(await searchParams, "q").trim();
   const user = await requireUser();
-  const results = q.length >= 2 ? KEYS.map((k) => ({ def: RESOURCES[k], res: listRecords(RESOURCES[k], user, { q, pageSize: 8 }) })) : [];
+  // Search stays inside the portal in use: CRM records in CRM, HRM records in HRM.
+  const keys = readPortal((await cookies()).get(PORTAL_COOKIE)?.value) === "hrm" ? HRM_KEYS : KEYS;
+  const results = q.length >= 2 ? keys.map((k) => ({ def: RESOURCES[k], res: listRecords(RESOURCES[k], user, { q, pageSize: 8 }) })) : [];
   const total = results.reduce((s, r) => s + r.res.total, 0);
   return (
     <div className="max-w-4xl">
@@ -25,7 +29,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<S
                 <li key={r.id as string} className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 last:border-0">
                   <div className="min-w-0">
                     <Link href={`/${def.key}/${r.id}`} className="font-medium text-accent hover:underline">{String(r.__title)}</Link>
-                    <p className="truncate text-xs text-ink-3">{[r.number, r.email, r.company, r.account_id__label].filter(Boolean).join(" · ")}</p>
+                    <p className="truncate text-xs text-ink-3">{[r.number, r.email, r.work_email, r.job_title, r.company, r.account_id__label, r.department_id__label, r.start_date && `${r.start_date} to ${r.end_date}`, r.date].filter(Boolean).join(" · ")}</p>
                   </div>
                   {(r.status || r.stage) ? <Badge>{String(r.status ?? r.stage)}</Badge> : null}
                 </li>

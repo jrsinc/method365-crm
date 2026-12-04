@@ -35,6 +35,8 @@ const P: Record<string, string> = {
   monitor: "M3 4h18v12H3zM8 20h8M12 16v4",
   panel: "M3 4h18v16H3zM9 4v16",
   menu: "M4 6h16M4 12h16M4 18h16",
+  swap: "M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7",
+  briefcase: "M3 7h18v13H3zM9 7V4h6v3M3 12h18",
   dollar: "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
   trophy: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
   alert: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16h.01",
