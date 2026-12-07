@@ -21,7 +21,7 @@ const TITLES: [string, string][] = [
   ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"],
   ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
   ["/timesheets", "Timesheet"], ["/payslips", "Payroll"], ["/hr-documents", "Documents"], ["/expenses", "Expenses"],
-  ["/assets", "Assets"], ["/asset-requests", "Asset requests"], ["/asset-tickets", "Asset tickets"],
+  ["/assets", "Assets"], ["/asset-requests", "Asset requests"], ["/asset-tickets", "Asset tickets"], ["/audit-trail", "Audit trail"],
 ];
 
 type Notice = { id: number; title: string; href: string | null; read: number; created_at: string };

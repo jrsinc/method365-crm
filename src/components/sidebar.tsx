@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { PROVIDED_BY } from "@/lib/config";
 import { PORTAL_HOME, PORTAL_NAME, portalOf, rememberPortal, type Portal } from "@/lib/portal";
 
-type Perms = { reports: boolean; bulk: boolean; forms: boolean; admin: boolean; products: boolean; superAdmin: boolean; reviews?: boolean };
+type Perms = { reports: boolean; bulk: boolean; forms: boolean; admin: boolean; products: boolean; superAdmin: boolean; reviews?: boolean; auditTrail?: boolean };
 type Item = { href: string; label: string; icon: string; show?: boolean; match?: string[]; badge?: number };
 
 export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendingReviews = 0, openTickets = 0, company, portal: lastPortal = "crm", canSwitch = true }: {
@@ -84,7 +84,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
         { href: "/organogram", label: "Organogram", icon: "grid" },
         { href: "/change-reviews", label: "Edit reviews", icon: "stamp", badge: pendingReviews, show: perms.reviews !== false },
         { href: "/access", label: "Access roles", icon: "shield", show: perms.superAdmin },
-        { href: "/audit-logs", label: "Audit Logs", icon: "shield", show: perms.admin },
+        { href: "/audit-trail", label: "Audit trail", icon: "shield", show: !!perms.auditTrail },
         { href: "/settings", label: "Settings", icon: "gear", match: ["/settings", "/admin", "/profile"] },
       ],
     },

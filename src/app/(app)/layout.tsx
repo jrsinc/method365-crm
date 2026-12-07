@@ -17,6 +17,7 @@ import { MODULES, moduleLevel } from "@/lib/roles";
 import { hrAdmin } from "@/lib/records";
 import { PORTAL_COOKIE, readPortal } from "@/lib/portal";
 import { openAttendance } from "@/lib/hrm";
+import { canSeeAuditTrail } from "@/lib/hrm-audit";
 import { BrowserNotify, HrmTracker } from "@/components/hrm/tracker";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     bulk: can(user, "bulk"),
     forms: can(user, "forms.manage"),
     admin: can(user, "admin"),
+    auditTrail: canSeeAuditTrail(user),
     products: can(user, "products.manage"),
     superAdmin: user.role === "SUPER_ADMIN",
     reviews: isReviewer(user),

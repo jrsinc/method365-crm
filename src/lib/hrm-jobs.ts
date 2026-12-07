@@ -27,8 +27,8 @@ export function runHrmChecks(at = Date.now()) {
     if (minutesSince(a.last_ping_at ?? a.check_in_at, at) < HRM.trackingTimeoutMin) continue;
     run("UPDATE hr_attendance SET tracking_lost = 1 WHERE id = ?", a.id);
     run("INSERT INTO hr_location_events (attendance_id, kind, note) VALUES (?, 'lost', ?)", a.id, `No location for ${HRM.trackingTimeoutMin} min`);
-    run("INSERT INTO audit_log (user_id, action, entity, entity_id, detail) VALUES (NULL, 'attendance.tracking_lost', 'attendance', ?, ?)",
-      a.id, JSON.stringify({ employee: a.name, minutes: HRM.trackingTimeoutMin }));
+    run("INSERT INTO audit_log (user_id, action, entity, entity_id, detail, subject_id, result) VALUES (NULL, 'attendance.tracking_lost', 'attendance', ?, ?, ?, 'ok')",
+      a.id, JSON.stringify({ employee: a.name, minutes: HRM.trackingTimeoutMin }), a.owner_id);
     alertManagers(a.owner_id, `Tracking lost: no location from ${a.name} for ${HRM.trackingTimeoutMin} minutes while checked in`, `/attendance/${a.id}`, "Tracking lost");
   }
   // Break overrun: once per break, to the manager and a reminder to the employee.
@@ -58,8 +58,8 @@ export function escalateAssetRequests() {
   const admins = all<{ id: string; role: string }>("SELECT id, role FROM users WHERE active = 1 AND is_system = 0").filter((u) => isHr(u.role)).map((u) => u.id);
   for (const r of late) {
     run("UPDATE hr_asset_requests SET escalated_at = datetime('now') WHERE id = ? AND escalated_at IS NULL", r.id);
-    run("INSERT INTO audit_log (user_id, action, entity, entity_id, detail) VALUES (NULL, 'asset_request.escalated', 'asset-request', ?, ?)",
-      r.id, JSON.stringify({ number: r.number, employee: r.name, item: r.item, due: r.due_at }));
+    run("INSERT INTO audit_log (user_id, action, entity, entity_id, detail, subject_id, result) VALUES (NULL, 'asset_request.escalated', 'asset-request', ?, ?, ?, 'ok')",
+      r.id, JSON.stringify({ number: r.number, employee: r.name, item: r.item, due: r.due_at }), r.owner_id);
     const href = `/asset-requests/${r.id}`;
     const managers = alertRecipients(r.owner_id).filter((id) => id !== r.owner_id);
     for (const id of managers) notify(id, `Reminder: ${r.name}'s request ${r.number ?? ""} for ${r.item} is overdue. Please approve or reject it.`, href, { heading: "Asset request overdue" });

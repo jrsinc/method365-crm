@@ -848,6 +848,11 @@ function migrate(db: DatabaseSync) {
     db.exec("INSERT INTO settings (key, value) VALUES ('migr.visibility_v2', datetime('now'))");
   }
 
+  // Audit trail: who (and their role), the employee the record is about, success or failure, and the device.
+  { const ac = cols("audit_log");
+    for (const c of ["role", "subject_id", "result", "error", "user_agent"]) if (!ac.includes(c)) db.exec(`ALTER TABLE audit_log ADD COLUMN ${c} TEXT`);
+    db.exec("CREATE INDEX IF NOT EXISTS idx_audit_subject ON audit_log(subject_id, created_at)"); }
+
   // Audit trail is append-only: the database itself refuses to change or delete entries.
   // Edit-review rows may only get their decision (status, reviewer, note) filled in.
   db.exec(`
