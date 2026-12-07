@@ -4,6 +4,7 @@ import { all, get } from "@/lib/db";
 import { dateTime, relative } from "@/lib/format";
 import { roleLabel } from "@/lib/roles";
 import { saveReportingLine } from "@/lib/actions/team";
+import { OrgPdfButton } from "./pdf-button";
 import { str, type SP } from "@/lib/page-helpers";
 import { Avatar, Badge, Button, Card, Input, Label, LinkButton, Notice, PageHeader, Select, cx } from "@/components/ui";
 
@@ -11,7 +12,7 @@ export const metadata = { title: "Organogram" };
 
 type Person = {
   id: string; name: string; email: string; role: string; avatar_color: string; active: number;
-  manager_id: string | null; job_title: string | null; department: string | null;
+  manager_id: string | null; job_title: string | null; department: string | null; org_hidden?: number;
 };
 
 /** Classic org-chart connectors: a line down from each manager, across the team, and down to each person. */
@@ -28,6 +29,7 @@ const CSS = `
 .org li:first-child::after{border-radius:8px 0 0 0}
 .org ul ul::before{content:'';position:absolute;top:0;left:50%;height:22px;border-left:1.5px solid var(--line)}
 .org > ul{padding-top:0}
+.org-export li::before,.org-export li::after,.org-export ul ul::before{border-color:#7d8794 !important}
 `;
 
 function Node({ p, kids, all: people, me, openHref, selected }: {
@@ -71,15 +73,18 @@ export default async function Organogram({ searchParams }: { searchParams: Promi
   const admin = user.role === "SUPER_ADMIN";
   const editing = admin && str(sp, "edit") === "1";
   const dept = str(sp, "dept");
-  const people = all<Person>("SELECT id, name, email, role, avatar_color, active, manager_id, job_title, department FROM users WHERE active = 1 AND is_system = 0 ORDER BY name");
+  const people = all<Person>("SELECT id, name, email, role, avatar_color, active, manager_id, job_title, department, org_hidden FROM users WHERE active = 1 AND is_system = 0 ORDER BY name");
+  // People marked "Hide from the Organogram" stay out of the chart, but can still be picked as a manager.
+  const visible = people.filter((p) => !p.org_hidden);
   const byId = new Map(people.map((p) => [p.id, p]));
-  const shown = dept ? people.filter((p) => p.department === dept) : people;
+  const shown = dept ? visible.filter((p) => p.department === dept) : visible;
   const shownIds = new Set(shown.map((p) => p.id));
   const kids = new Map<string, Person[]>();
   for (const p of shown) if (p.manager_id && shownIds.has(p.manager_id)) kids.set(p.manager_id, [...(kids.get(p.manager_id) ?? []), p]);
   const roots = shown.filter((p) => !p.manager_id || !shownIds.has(p.manager_id));
-  const depts = [...new Set(people.map((p) => p.department).filter(Boolean) as string[])].sort();
+  const depts = [...new Set(visible.map((p) => p.department).filter(Boolean) as string[])].sort();
   const msg = str(sp, "msg");
+  const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const chartHref = (extra: Record<string, string>) => {
     const q = new URLSearchParams({ ...(dept ? { dept } : {}), ...extra });
     return `/organogram${q.size ? `?${q}` : ""}`;
@@ -93,8 +98,11 @@ export default async function Organogram({ searchParams }: { searchParams: Promi
       <style>{CSS}</style>
       <PageHeader
         title="Organogram"
-        subtitle={`${people.length} people · who reports to whom. A person's manager reviews their edits.`}
-        actions={admin ? (editing ? <LinkButton href="/organogram">Done</LinkButton> : <LinkButton href="/organogram?edit=1" variant="primary">Edit reporting lines</LinkButton>) : null}
+        subtitle={`${visible.length} people · who reports to whom. A person's manager reviews their edits.`}
+        actions={admin ? (editing ? <LinkButton href="/organogram">Done</LinkButton> : <>
+          <OrgPdfButton title={`Organogram · ${dept || "Everyone"} · ${today}`} fileName={`Organogram-${dept ? `${dept.replace(/[^w.-]+/g, "_")}-` : ""}${new Date().toISOString().slice(0, 10)}.pdf`} />
+          <LinkButton href="/organogram?edit=1" variant="primary">Edit reporting lines</LinkButton>
+        </>) : null}
       />
       {msg && <div className="mb-4"><Notice tone={/saved/i.test(msg) ? "green" : "red"}>{msg}</Notice></div>}
 
@@ -106,7 +114,7 @@ export default async function Organogram({ searchParams }: { searchParams: Promi
                 {["Person", "Reports to", "Job title", "Department", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
               </tr></thead>
               <tbody>
-                {people.map((p) => (
+                {visible.map((p) => (
                   <tr key={p.id} className="border-b border-line last:border-0">
                     <td className="px-3 py-2"><span className="font-medium">{p.name}</span><span className="block text-xs text-ink-3">{roleLabel(p.role)}</span></td>
                     <td colSpan={4} className="px-3 py-2">
@@ -141,7 +149,7 @@ export default async function Organogram({ searchParams }: { searchParams: Promi
 
       <Card pad={false}>
         <div className="org overflow-x-auto p-6">
-          <ul>{roots.map((r) => <Node key={r.id} p={r} kids={kids} all={byId} me={user.id} openHref={openHref} selected={sel?.id} />)}</ul>
+          <ul id="org-chart">{roots.map((r) => <Node key={r.id} p={r} kids={kids} all={byId} me={user.id} openHref={openHref} selected={sel?.id} />)}</ul>
         </div>
       </Card>
       {admin

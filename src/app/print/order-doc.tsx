@@ -53,7 +53,7 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
         <header className="flex items-start justify-between gap-6">
           <div className="min-w-0">
             {logo && <img src={logo} alt={`${brand.company_name || "Company"} logo`} className="mb-2 max-h-16 max-w-[240px] object-contain" />}
-            {ns.show && brand.company_name && <p className="font-semibold leading-tight" style={{ fontSize: ns.size, color: ns.color }}>{brand.company_name}</p>}
+            {!logo && ns.show && brand.company_name && <p className="font-semibold leading-tight" style={{ fontSize: ns.size, color: ns.color }}>{brand.company_name}</p>}
           </div>
           <div className="text-right text-xs leading-5 text-[#52514e]">
             {brand.company_name && <p className="text-sm font-semibold text-[#18181a]">{brand.company_name}</p>}
@@ -100,6 +100,12 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
           <Box title="Shipping">
             <Row k="Incoterm" v={String(o.incoterm || "—")} />
             {so && o.expected_ship_date ? <Row k="Expected ship date" v={date(o.expected_ship_date)} /> : null}
+            {o.ship_from ? (
+              <div className="mt-1">
+                <p className="text-[#7b7a74]">Ship from</p>
+                <p className="whitespace-pre-wrap">{String(o.ship_from)}</p>
+              </div>
+            ) : null}
             <div className="mt-1">
               <p className="text-[#7b7a74]">{so ? "Ship to" : "Deliver to"}</p>
               <p className="whitespace-pre-wrap">{String(o.ship_to || "—")}</p>

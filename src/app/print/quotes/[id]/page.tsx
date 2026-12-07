@@ -92,6 +92,12 @@ export default async function PrintQuote({ params, searchParams }: { params: Pro
           </Box>
           <Box title="Shipping">
             <Row k="Incoterm" v={String(q.incoterm || "—")} />
+            {q.ship_from ? (
+              <div className="mt-1">
+                <p className="text-[#7b7a74]">Ship from</p>
+                <p className="whitespace-pre-wrap">{String(q.ship_from)}</p>
+              </div>
+            ) : null}
             <div className="mt-1">
               <p className="text-[#7b7a74]">Ship to</p>
               <p className="whitespace-pre-wrap">{shipTo || "—"}</p>

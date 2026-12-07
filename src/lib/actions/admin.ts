@@ -56,9 +56,10 @@ async function mailTempPassword(admin: SessionUser, to: { name: string; email: s
 /** Reporting line and job details for the organogram. */
 function saveOrg(id: string, fd: FormData) {
   const mgr = String(fd.get("manager_id") ?? "");
-  run("UPDATE users SET manager_id = ?, job_title = ?, department = ? WHERE id = ?",
+  run("UPDATE users SET manager_id = ?, job_title = ?, department = ?, org_hidden = ? WHERE id = ?",
     mgr && get("SELECT 1 FROM users WHERE id = ?", mgr) ? mgr : null,
-    String(fd.get("job_title") ?? "").trim().slice(0, 80) || null, String(fd.get("department") ?? "").trim().slice(0, 80) || null, id);
+    String(fd.get("job_title") ?? "").trim().slice(0, 80) || null, String(fd.get("department") ?? "").trim().slice(0, 80) || null,
+    fd.get("org_hidden") === "1" ? 1 : 0, id);
 }
 
 export type AdminState = { ok?: string; error?: string; tempPassword?: string };
