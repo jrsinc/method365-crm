@@ -54,6 +54,7 @@ export const MODULES: ModuleDef[] = [
   { key: "payslips", label: "Payroll", group: "HRM", href: "/payslips" },
   { key: "hr-documents", label: "HR documents", group: "HRM", href: "/hr-documents" },
   { key: "expenses", label: "Expenses", group: "HRM", href: "/expenses" },
+  { key: "assets", label: "Assets", group: "HRM", href: "/assets" },
 ];
 
 /** Which module a record type belongs to. */

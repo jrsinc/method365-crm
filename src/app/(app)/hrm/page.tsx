@@ -79,9 +79,13 @@ export default async function HrmHome() {
   const tsReview = manager ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_timesheets WHERE status = 'Submitted' AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
   const tsMissing = manager ? missingTimesheets(user, day, admin).length : 0;
   const expReview = manager ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_expenses WHERE status = 'Submitted' AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const assetReqs = manager && can("assets") ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_asset_requests WHERE status = 'Pending' AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const assetReqsLate = manager && can("assets") ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_asset_requests WHERE status = 'Pending' AND escalated_at IS NOT NULL AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const assetTickets = manager && can("assets") ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_asset_tickets WHERE status IN ('Open', 'In progress') AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const toReceive = can("assets") ? get<{ n: number }>("SELECT COUNT(*) n FROM hr_asset_assignments g JOIN hr_assets a ON a.id = g.asset_id WHERE g.user_id = ? AND g.returned_at IS NULL AND g.status <> 'Received' AND a.holder_id = g.user_id", user.id)!.n : 0;
   const myTimesheet = get<{ id: string; status: string; total_hours: number }>("SELECT id, status, total_hours FROM hr_timesheets WHERE owner_id = ? AND date = ?", user.id, day);
   const alerts = manager ? all<{ id: number; title: string; href: string | null; created_at: string }>(
-    `SELECT id, title, href, created_at FROM notifications WHERE user_id = ? AND (href LIKE '/attendance%' OR href LIKE '/leave-requests%' OR href = '/hrm')
+    `SELECT id, title, href, created_at FROM notifications WHERE user_id = ? AND (href LIKE '/attendance%' OR href LIKE '/leave-requests%' OR href LIKE '/asset%' OR href = '/hrm')
       ORDER BY id DESC LIMIT 8`, user.id) : [];
   const holidays = all<{ id: string; name: string; date: string }>("SELECT id, name, date FROM hr_holidays WHERE date >= ? AND deactivated_at IS NULL ORDER BY date LIMIT 5", day);
 
@@ -100,9 +104,10 @@ export default async function HrmHome() {
       </div>
 
       {/* reminders */}
-      {(HRM.faceRequired && !punch.enrolled) || !personalDone ? (
+      {(HRM.faceRequired && !punch.enrolled) || !personalDone || toReceive > 0 ? (
         <div className="space-y-2">
           {HRM.faceRequired && !punch.enrolled && <Notice tone="amber">Enrol your Face ID before your first check-in. <Link href="/face-id" className="font-medium underline">Enrol now</Link></Notice>}
+          {toReceive > 0 && <Notice tone="amber">{toReceive === 1 ? "An asset assigned to you is" : `${toReceive} assets assigned to you are`} waiting for you to confirm receipt. <Link href="/assets" className="font-medium underline">Confirm now</Link></Notice>}
           {!personalDone && <Notice tone="amber">Your personal and emergency details aren&apos;t complete. <Link href="/my-details" className="font-medium underline">Add them</Link></Notice>}
         </div>
       ) : null}
@@ -119,6 +124,8 @@ export default async function HrmHome() {
           <KpiCard href="/timesheets" label="Missing timesheets" value={tsMissing} hint="not submitted today" icon="alert" tone={tsMissing ? "red" : "green"} />
           <KpiCard href="/work-locations" label="Locations" value={locations} icon="pin" tone="violet" />
           <KpiCard href="/expenses?status=Submitted" label="Expenses to approve" value={expReview} icon="dollar" tone={expReview ? "amber" : "green"} />
+          {can("assets") && <KpiCard href="/asset-requests?status=Pending" label="Asset requests" value={assetReqs} hint={assetReqsLate ? `${assetReqsLate} escalated` : "waiting for a decision"} icon="box" tone={assetReqsLate ? "red" : assetReqs ? "amber" : "green"} />}
+          {can("assets") && <KpiCard href="/asset-tickets" label="Open asset tickets" value={assetTickets} icon="alert" tone={assetTickets ? "red" : "green"} />}
         </div>
       )}
 

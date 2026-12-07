@@ -538,6 +538,47 @@ CREATE INDEX IF NOT EXISTS idx_hr_ts_date ON hr_timesheets(date, status);
 CREATE INDEX IF NOT EXISTS idx_hr_exp_owner ON hr_expenses(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_hr_pay_owner ON hr_payslips(owner_id, month);
 INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('expenses', 'EXP-', 1, 5);
+-- Assets: the inventory, who holds what (with receipt confirmation), requests and damage tickets.
+CREATE TABLE IF NOT EXISTS hr_assets (
+  id TEXT PRIMARY KEY, tag TEXT NOT NULL UNIQUE, name TEXT NOT NULL, category TEXT NOT NULL, model_number TEXT NOT NULL, serial_number TEXT,
+  purchase_date TEXT, cost REAL, currency TEXT, condition TEXT NOT NULL DEFAULT 'New', photo_file_id TEXT REFERENCES hr_files(id),
+  scope TEXT NOT NULL DEFAULT 'Personal', location_id TEXT REFERENCES hr_locations(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'Available', holder_id TEXT REFERENCES users(id) ON DELETE SET NULL, notes TEXT,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_asset_assignments (
+  id TEXT PRIMARY KEY, asset_id TEXT NOT NULL REFERENCES hr_assets(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  request_id TEXT, assigned_by TEXT REFERENCES users(id) ON DELETE SET NULL, assigned_at TEXT NOT NULL DEFAULT (datetime('now')),
+  status TEXT NOT NULL DEFAULT 'Awaiting receipt', received_at TEXT, received_model TEXT, received_serial TEXT, received_condition TEXT,
+  received_note TEXT, received_photo_id TEXT REFERENCES hr_files(id), returned_at TEXT, return_condition TEXT, return_note TEXT,
+  returned_by TEXT REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS hr_asset_requests (
+  id TEXT PRIMARY KEY, number TEXT, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, category TEXT NOT NULL, item TEXT NOT NULL,
+  reason TEXT NOT NULL, priority TEXT NOT NULL DEFAULT 'Normal', scope TEXT NOT NULL DEFAULT 'Personal',
+  location_id TEXT REFERENCES hr_locations(id) ON DELETE SET NULL, sourcing TEXT NOT NULL, est_amount REAL, currency TEXT,
+  status TEXT NOT NULL DEFAULT 'Pending', due_at TEXT NOT NULL, escalated_at TEXT,
+  decided_by TEXT REFERENCES users(id) ON DELETE SET NULL, decided_at TEXT, decision_note TEXT,
+  asset_id TEXT REFERENCES hr_assets(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_asset_tickets (
+  id TEXT PRIMARY KEY, number TEXT, asset_id TEXT NOT NULL REFERENCES hr_assets(id) ON DELETE CASCADE,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, type TEXT NOT NULL, severity TEXT NOT NULL, description TEXT NOT NULL,
+  photo_file_id TEXT REFERENCES hr_files(id), status TEXT NOT NULL DEFAULT 'Open', resolution TEXT,
+  updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_hr_assets_holder ON hr_assets(holder_id, status);
+CREATE INDEX IF NOT EXISTS idx_hr_asg_asset ON hr_asset_assignments(asset_id, assigned_at);
+CREATE INDEX IF NOT EXISTS idx_hr_asg_user ON hr_asset_assignments(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_hr_areq_owner ON hr_asset_requests(owner_id, status);
+CREATE INDEX IF NOT EXISTS idx_hr_areq_due ON hr_asset_requests(status, due_at);
+CREATE INDEX IF NOT EXISTS idx_hr_atk_asset ON hr_asset_tickets(asset_id, status);
+INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('assets', 'AST-', 1, 5);
+INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('asset-requests', 'AR-', 1, 5);
+INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('asset-tickets', 'AT-', 1, 5);
 CREATE INDEX IF NOT EXISTS idx_hr_breaks_att ON hr_breaks(attendance_id);
 CREATE INDEX IF NOT EXISTS idx_hr_events_att ON hr_location_events(attendance_id, id);
 CREATE INDEX IF NOT EXISTS idx_hr_photos_att ON hr_photos(attendance_id);

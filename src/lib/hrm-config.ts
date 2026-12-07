@@ -6,6 +6,7 @@
  *  DEFAULT_PAID_LEAVE     paid leave days per year when an employee record doesn't say (default 18)
  *  LUNCH_BREAK_MAX_MIN    lunch break limit in minutes (default 60)
  *  SHORT_BREAK_MAX_MIN    short break limit in minutes (default 15)
+ *  ASSET_APPROVAL_DAYS    working days a manager has to decide an asset request before it's escalated (default 2)
  */
 const num = (v: string | undefined, d: number) => {
   const n = Number(v);
@@ -19,6 +20,7 @@ export const HRM = {
   defaultPaidLeave: num(process.env.DEFAULT_PAID_LEAVE, 18),
   lunchMaxMin: num(process.env.LUNCH_BREAK_MAX_MIN, 60),
   shortMaxMin: num(process.env.SHORT_BREAK_MAX_MIN, 15),
+  assetApprovalDays: Math.max(1, Math.round(num(process.env.ASSET_APPROVAL_DAYS, 2))),
   /** How often the browser sends its location while checked in. */
   pingSeconds: 60,
 };
@@ -27,3 +29,17 @@ export const BREAK_LABEL: Record<string, string> = { lunch: "Lunch break", short
 
 /** Expense claim statuses and their badge colours. */
 export const EXPENSE_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Submitted: "blue", Approved: "amber", Rejected: "red", Reimbursed: "green", Withdrawn: "gray" };
+
+/* ---------- assets ---------- */
+export const ASSET_CATEGORIES = ["Laptop", "Desktop", "Monitor", "Mobile", "Tablet", "Keyboard / mouse", "Headset", "Printer", "Furniture", "Vehicle", "SIM card", "ID card", "Other"];
+export const ASSET_CONDITIONS = ["New", "Good", "Fair", "Damaged"];
+export const ASSET_SCOPES = ["Personal", "Team"];
+export const ASSET_STATUS_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Available: "green", Assigned: "blue", "In repair": "amber", Retired: "gray" };
+export const ASSET_PRIORITIES = ["Low", "Normal", "High", "Urgent"];
+export const ASSET_REQUEST_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Pending: "amber", Approved: "blue", Fulfilled: "green", Rejected: "red", Withdrawn: "gray" };
+/** Where an assigned asset is: waiting for the employee to confirm it arrived, confirmed, or the model number didn't match. */
+export const RECEIPT_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { "Awaiting receipt": "amber", Received: "green", Mismatch: "red", Returned: "gray" };
+export const TICKET_TYPES = ["Physical damage", "Not working", "Lost / stolen", "Needs service", "Other"];
+export const TICKET_SEVERITIES = ["Low", "Medium", "High"];
+export const TICKET_STATUS_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Open: "red", "In progress": "amber", Resolved: "green", Closed: "gray" };
+export const SEVERITY_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Low: "gray", Medium: "amber", High: "red" };

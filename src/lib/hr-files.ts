@@ -3,6 +3,7 @@ import { get, newId, run } from "./db";
 import type { SessionUser } from "./auth/session";
 import { inMyTeam } from "./records";
 import { isHr } from "./hrm";
+import { moduleLevel } from "./roles";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -26,18 +27,22 @@ export async function readUpload(file: FormDataEntryValue | null, only?: "pdf"):
   return { upload: { bytes, mime: t.mime, name: `${base}.${t.ext}`, size: bytes.length } };
 }
 
-/** Stores a file for an employee; `kind` says what it belongs to (document, receipt, payslip). */
-export function saveFile(ownerId: string, kind: string, u: Upload, by: string) {
+/** Stores a file for an employee (no owner for inventory photos); `kind` says what it belongs to (document, receipt, payslip, asset…). */
+export function saveFile(ownerId: string | null, kind: string, u: Upload, by: string) {
   const id = newId();
   run("INSERT INTO hr_files (id, owner_id, kind, name, mime, size, data, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     id, ownerId, kind, u.name, u.mime, u.size, u.bytes, by);
   return id;
 }
 
-/** Only the employee the file belongs to, people above them in the Organogram, and HR. */
+/**
+ * Only the employee the file belongs to, people above them in the Organogram, and HR. Inventory photos of assets
+ * (no owner) can be seen by anyone who can open Assets.
+ */
 export function canOpenFile(user: SessionUser, fileId: string) {
-  const f = get<{ owner_id: string | null }>("SELECT owner_id FROM hr_files WHERE id = ?", fileId);
+  const f = get<{ owner_id: string | null; kind: string }>("SELECT owner_id, kind FROM hr_files WHERE id = ?", fileId);
   if (!f) return false;
+  if (f.kind === "asset" && !f.owner_id) return moduleLevel(user.role, "assets") !== "none";
   return f.owner_id === user.id || isHr(user.role) || inMyTeam(user, f.owner_id);
 }
 

@@ -21,6 +21,7 @@ const TITLES: [string, string][] = [
   ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"],
   ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
   ["/timesheets", "Timesheet"], ["/payslips", "Payroll"], ["/hr-documents", "Documents"], ["/expenses", "Expenses"],
+  ["/assets", "Assets"], ["/asset-requests", "Asset requests"], ["/asset-tickets", "Asset tickets"],
 ];
 
 type Notice = { id: number; title: string; href: string | null; read: number; created_at: string };
@@ -71,7 +72,7 @@ export function Topbar({
 
   const iconBtn = "grid h-8 w-8 place-items-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink";
   const create = portal === "hrm" ? [
-    ["Leave request", "/leave-requests/new"], ["Timesheet", "/timesheets/edit"], ["Expense claim", "/expenses/new"], ["Document", "/hr-documents"],
+    ["Leave request", "/leave-requests/new"], ["Timesheet", "/timesheets/edit"], ["Expense claim", "/expenses/new"], ["Asset request", "/asset-requests/new"], ["Document", "/hr-documents"],
     ...(hrAdmin ? [["Attendance entry", "/attendance/new"]] : []),
     ...(hrAdmin ? [["Employee", "/employees/new"], ["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"]] : []),
   ] : [
