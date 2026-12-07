@@ -1,13 +1,18 @@
 import { requireUser } from "@/lib/auth/dal";
 import { all } from "@/lib/db";
-import { myTeamIds } from "@/lib/hrm";
+import { isHr, myTeamIds } from "@/lib/hrm";
 import { str, type SP } from "@/lib/page-helpers";
+import { TEAM_SQL } from "@/lib/records";
 import Link from "@/components/link";
-import { Avatar, Card, Input, PageHeader, cx } from "@/components/ui";
+import { Avatar, Card, Input, Notice, PageHeader, cx } from "@/components/ui";
+import { LocationAssign, activeWorkLocations, checkInLocations } from "@/components/hrm/location-assign";
 
 export const metadata = { title: "Team directory" };
 
-/** Work contact details only: name, designation, department, work email and manager. Never personal details. */
+/**
+ * Work contact details only: name, designation, department, work email and manager. Never personal details.
+ * My team: a team leader also sets where each of their people may check in.
+ */
 export default async function Directory({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const user = await requireUser();
@@ -18,13 +23,23 @@ export default async function Directory({ searchParams }: { searchParams: Promis
        FROM users u LEFT JOIN hr_employees e ON e.user_id = u.id AND e.deactivated_at IS NULL LEFT JOIN hr_departments d ON d.id = e.department_id
        LEFT JOIN users m ON m.id = u.manager_id AND m.is_system = 0
       WHERE u.active = 1 AND u.is_system = 0 ORDER BY u.name`);
-  const team = myTeamIds(user.id);
+  // Everyone who reports to me, directly or further down: the people whose check-in location I set.
+  const reports = new Set(all<{ id: string }>(TEAM_SQL, user.id).map((r) => r.id));
+  const team = new Set([...myTeamIds(user.id), ...reports]);
   const shown = people.filter((p) => (tab === "all" || team.has(p.id)) &&
     (!q || [p.name, p.email, p.title, p.department, p.manager].some((v) => v?.toLowerCase().includes(q))));
+  // Check-in locations: team leaders, for their own team only (Super Admin also does this from the Users list).
+  const hr = isHr(user.role);
+  const placing = tab === "team" && (reports.size > 0 || hr);
+  const locations = placing ? activeWorkLocations() : [];
+  const placed = placing ? checkInLocations() : new Map<string, string | null>();
+  const locName = new Map(locations.map((l) => [l.id, l.name]));
   const tabHref = (t: string) => `/directory?tab=${t}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   return (
     <div className="space-y-4">
       <PageHeader title="Team directory" subtitle={`${shown.length} people`} crumbs={[{ href: "/hrm", label: "Home" }]} />
+      {str(sp, "ok") && <Notice tone="green">{str(sp, "ok")}</Notice>}
+      {str(sp, "msg") && <Notice tone="red">{str(sp, "msg")}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex gap-1 rounded-md border border-line bg-surface p-0.5 text-xs font-medium">
           <Link href={tabHref("team")} className={cx("rounded px-2.5 py-1", tab === "team" ? "bg-accent text-accent-ink" : "text-ink-2 hover:text-ink")}>My team</Link>
@@ -38,6 +53,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
             <thead className="sticky top-0 bg-surface"><tr className="border-b border-line text-left text-xs text-ink-2">
               <th className="px-4 py-2 font-medium">Name</th><th className="px-4 py-2 font-medium">Designation</th><th className="px-4 py-2 font-medium">Department</th>
               <th className="px-4 py-2 font-medium">Work email</th><th className="px-4 py-2 font-medium">Manager</th>
+              {placing && <th className="px-4 py-2 font-medium">Check-in location</th>}
             </tr></thead>
             <tbody>
               {shown.map((p) => (
@@ -47,9 +63,16 @@ export default async function Directory({ searchParams }: { searchParams: Promis
                   <td className="px-4 py-2">{p.department ?? "—"}</td>
                   <td className="px-4 py-2"><a href={`mailto:${p.email}`} className="text-accent hover:underline">{p.email}</a></td>
                   <td className="px-4 py-2 text-ink-2">{p.manager ?? "—"}</td>
+                  {placing && (
+                    <td className="px-4 py-1.5">
+                      {p.id !== user.id && (reports.has(p.id) || hr)
+                        ? <LocationAssign userId={p.id} name={p.name} current={placed.get(p.id) ?? null} locations={locations} returnTo={tabHref("team")} />
+                        : <span className="text-ink-2">{locName.get(placed.get(p.id) ?? "") ?? "Any work location"}</span>}
+                    </td>
+                  )}
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={5} className="px-4 py-8 text-center text-ink-2">Nobody matches.</td></tr>}
+              {!shown.length && <tr><td colSpan={placing ? 6 : 5} className="px-4 py-8 text-center text-ink-2">Nobody matches.</td></tr>}
             </tbody>
           </table>
         </div>

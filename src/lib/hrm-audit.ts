@@ -79,7 +79,7 @@ const ACTIONS: Record<string, string> = {
   "attendance.checkin": "Checked in", "attendance.checkout": "Checked out", "attendance.checkin.denied": "Check-in refused",
   "attendance.checkout.denied": "Check-out refused", "attendance.face.failed": "Face match failed", "attendance.break.start": "Started a break",
   "attendance.break.end": "Ended a break", "attendance.away": "Left the location", "attendance.back": "Back at the location",
-  "attendance.tracking_lost": "Tracking lost", "face.enrol": "Enrolled Face ID", "face.reset": "Reset Face ID",
+  "attendance.tracking_lost": "Tracking lost", "face.enrol": "Enrolled Face ID", "face.reset": "Reset Face ID", "location.assign": "Set check-in location",
   "personal.update": "Updated personal details", "personal.view": "Viewed personal details",
   "file.view": "Opened a file", "file.view.denied": "File access refused", "document.upload": "Uploaded a document", "document.delete": "Removed a document",
   "timesheet.submit": "Submitted a timesheet", "timesheet.resubmit": "Resubmitted a timesheet", "timesheet.approved": "Approved a timesheet", "timesheet.rejected": "Rejected a timesheet",

@@ -78,7 +78,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </nav>
 
       {tab === "profile" && <Profile />}
-      {tab === "users" && admin && <Users />}
+      {tab === "users" && admin && <Users searchParams={Promise.resolve(sp)} />}
       {tab === "roles" && user.role === "SUPER_ADMIN" && (
         <Card pad={false}>
           <div className="overflow-x-auto">

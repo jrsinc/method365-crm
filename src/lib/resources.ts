@@ -760,7 +760,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "radius_m", label: "Radius (metres)", type: "number", default: 200, required: true, list: true, help: "People can check in within this distance of the point below." },
       { name: "latitude", label: "Latitude", type: "text", required: true, list: true, help: "e.g. 40.7128. Use \"Use my current location\" when you're there." },
       { name: "longitude", label: "Longitude", type: "text", required: true, list: true, help: "e.g. -74.0060" },
-      { name: "address", label: "Address", type: "textarea", full: true, list: true },
+      { name: "address", label: "Address", type: "textarea", required: true, full: true, list: true },
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },

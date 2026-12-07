@@ -282,3 +282,28 @@ export async function trackingState() {
   const open = openAttendance(user.id);
   return { active: !!open, onBreak: !!(open && openBreak(open.id)) };
 }
+
+/**
+ * Work location form: the street address at these coordinates, from OpenStreetMap (Nominatim).
+ * HR only. Returns null if the lookup fails, so the address can still be typed.
+ */
+export async function addressAt(lat: number, lng: number): Promise<string | null> {
+  const user = await requireUser();
+  if (!isHr(user.role) || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
+    const res = await fetch(url, { headers: { "User-Agent": "method365-crm (work location lookup)", "Accept-Language": "en" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { display_name?: string; address?: Record<string, string> };
+    const a = j.address;
+    if (!a) return j.display_name ?? null;
+    const street = [a.house_number, a.road ?? a.pedestrian ?? a.footway].filter(Boolean).join(" ");
+    const area = a.suburb ?? a.neighbourhood ?? a.quarter;
+    const city = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality ?? a.county;
+    const region = [a.state, a.postcode].filter(Boolean).join(" ");
+    const parts = [street, area, city, region, a.country].filter((p, i, all) => p && all.indexOf(p) === i);
+    return parts.length ? parts.join(", ") : j.display_name ?? null;
+  } catch {
+    return null;
+  }
+}

@@ -2,15 +2,16 @@
 import { useState } from "react";
 import { Button } from "../ui";
 import { getFix } from "./tracker";
+import { addressAt } from "@/lib/actions/hrm";
 
-/** Work location form: fills Latitude and Longitude from this device's GPS. */
+/** Work location form: fills Latitude, Longitude and Address from this device's GPS. */
 export function LocationPicker() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (id: string, v: string) => {
-    const el = document.getElementById(id) as HTMLInputElement | null;
+    const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
     if (!el) return;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, v);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set?.call(el, v);
     el.dispatchEvent(new Event("input", { bubbles: true }));
   };
   return (
@@ -21,12 +22,18 @@ export function LocationPicker() {
           const f = await getFix();
           set("f_latitude", f.lat.toFixed(6));
           set("f_longitude", f.lng.toFixed(6));
-          setMsg(`Filled in from this device (accurate to about ${f.accuracy} m).${f.accuracy > 50 ? " Try again outside for a closer fix." : ""}`);
+          const near = `accurate to about ${f.accuracy} m${f.accuracy > 50 ? "; try again outside for a closer fix" : ""}`;
+          setMsg(`Coordinates filled in (${near}). Looking up the address…`);
+          const address = await addressAt(f.lat, f.lng).catch(() => null);
+          if (address) set("f_address", address);
+          setMsg(address
+            ? `Coordinates and address filled in (${near}). Check the address and correct it if needed.`
+            : `Coordinates filled in (${near}). The address couldn't be found: please type it.`);
         } catch (e) {
           setMsg(e instanceof Error ? e.message : "Location unavailable.");
         } finally { setBusy(false); }
       }}>Use my current location</Button>
-      <span className="text-xs text-ink-2" role="status">{msg ?? "Stand at the work location and press the button, or type the coordinates."}</span>
+      <span className="text-xs text-ink-2" role="status">{msg ?? "Stand at the work location and press the button to fill in the coordinates and address, or type them."}</span>
     </div>
   );
 }
