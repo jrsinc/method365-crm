@@ -2,7 +2,7 @@ import Link from "@/components/link";
 import { Input, Label, Select } from "@/components/ui";
 import { RoleSelect } from "@/components/role-select";
 
-type V = { id?: string; name?: string; email?: string; role?: string; active?: number; two_factor?: number; manager_id?: string | null; job_title?: string | null; department?: string | null };
+type V = { id?: string; name?: string; email?: string; role?: string; active?: number; two_factor?: number; manager_id?: string | null; job_title?: string | null; department?: string | null; org_hidden?: number };
 
 export function UserFields({ v = {}, isNew, roles, people, canCreateRole }: {
   v?: V; isNew?: boolean;
@@ -35,6 +35,7 @@ export function UserFields({ v = {}, isNew, roles, people, canCreateRole }: {
         </div>
       )}
       <label className="flex items-center gap-2"><input type="checkbox" name="two_factor" value="1" defaultChecked={!!v.two_factor} className="h-4 w-4 accent-[var(--accent)]" /> Require two-factor sign-in</label>
+      <label className="flex items-center gap-2"><input type="checkbox" name="org_hidden" value="1" defaultChecked={!!v.org_hidden} className="h-4 w-4 accent-[var(--accent)]" /> Hide from the Organogram</label>
       {!isNew && <label className="flex items-center gap-2"><input type="checkbox" name="active" value="1" defaultChecked={v.active !== 0} className="h-4 w-4 accent-[var(--accent)]" /> Active (can sign in)</label>}
       <div className="sm:col-span-2 space-y-1 rounded-md bg-surface-2 p-3 text-xs text-ink-2">
         {roles.filter((r) => r.description).map((r) => <p key={r.key}><b>{r.label}</b>: {r.description}</p>)}

@@ -129,7 +129,7 @@ export async function createSalesOrder(quoteId: string, fd: FormData) {
     account_id: (q!.account_id as string) ?? null, contact_id: (q!.contact_id as string) ?? null, deal_id: (q!.deal_id as string) ?? null,
     quote_id: quoteId, status: "Confirmed", order_date: now.slice(0, 10), currency: (q!.currency as string) ?? null,
     payment_terms: (q!.payment_terms as string) ?? null, incoterm: (q!.incoterm as string) ?? null,
-    bill_to: (q!.bill_to as string) ?? null, ship_to: (q!.ship_to as string) ?? null,
+    bill_to: (q!.bill_to as string) ?? null, ship_from: (q!.ship_from as string) ?? null, ship_to: (q!.ship_to as string) ?? null,
     discount_pct: Number(q!.discount_pct) || 0, tax_pct: Number(q!.tax_pct) || 0, handling_charge: (q!.handling_charge as number) ?? null,
     owner_id: (q!.owner_id as string) ?? user.id,
   });

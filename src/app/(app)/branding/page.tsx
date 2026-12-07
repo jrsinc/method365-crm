@@ -106,7 +106,7 @@ export default async function BrandingPage({ searchParams }: { searchParams: Pro
               <Textarea id="b_document_footer" name="document_footer" rows={2} defaultValue={b.document_footer} placeholder="e.g. Bank details, registered office, thank-you note" />
             </div>
           </div>
-          <p className="mt-3 text-xs text-ink-3">Every document&apos;s footer ends with &ldquo;{PREPARED_BY}&rdquo;. That line can&apos;t be changed.</p>
+          <p className="mt-3 text-xs text-ink-3">Every quote&apos;s footer ends with &ldquo;{PREPARED_BY}&rdquo;. That line can&apos;t be changed. Sales orders and purchase orders don&apos;t carry it.</p>
         </Card>
         <Button type="submit" variant="primary">Save company branding</Button>
       </form>

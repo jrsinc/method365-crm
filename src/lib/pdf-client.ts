@@ -48,3 +48,31 @@ export async function elementToPdfBase64(el: HTMLElement) {
   const pdf = await elementToPdf(el);
   return pdf.output("datauristring").split(",")[1] ?? "";
 }
+
+/**
+ * Renders a wide element (e.g. the Organogram chart) onto a single landscape page with a title, shrinking it to
+ * fit. The page grows past A4 only when shrinking would make the text too small to read.
+ */
+export async function elementToSinglePagePdf(el: HTMLElement, title: string) {
+  if (document.fonts?.ready) await document.fonts.ready;
+  const canvas = await toCanvas(el, {
+    pixelRatio: 2, backgroundColor: "#ffffff", skipFonts: true,
+    width: el.scrollWidth, height: el.scrollHeight, style: { margin: "0" },
+  });
+  const pxToMm = 25.4 / 96 / 2; // pixelRatio 2, 96 px per inch
+  const imgW = canvas.width * pxToMm, imgH = canvas.height * pxToMm;
+  const head = 14; // mm for the title line
+  // Never shrink below 45% (text stays readable); grow the page instead.
+  const minScale = 0.45;
+  let pageW = 297, pageH = 210;
+  const scale = Math.min(1, (pageW - MARGIN * 2) / imgW, (pageH - MARGIN * 2 - head) / imgH);
+  const s = Math.max(scale, minScale);
+  if (s > scale) { pageW = Math.max(pageW, imgW * s + MARGIN * 2); pageH = Math.max(pageH, imgH * s + MARGIN * 2 + head); }
+  const pdf = new jsPDF({ unit: "mm", format: [pageW, pageH], orientation: pageW >= pageH ? "landscape" : "portrait", compress: true });
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(14);
+  pdf.text(title, MARGIN, MARGIN + 5);
+  const w = imgW * s, h = imgH * s;
+  pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", Math.max(MARGIN, (pageW - w) / 2), MARGIN + head, w, h);
+  return pdf;
+}

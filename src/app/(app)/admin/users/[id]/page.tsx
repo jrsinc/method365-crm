@@ -15,7 +15,7 @@ export default async function EditUser({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const newRole = str(sp, "role"), msg = str(sp, "msg");
   const me = await requirePerm("admin");
-  const u = get<{ id: string; name: string; email: string; role: string; active: number; two_factor: number; manager_id: string | null; job_title: string | null; department: string | null; locked_until: string | null; failed_attempts: number; last_login_at: string | null; created_at: string; is_system: number }>(
+  const u = get<{ id: string; name: string; email: string; role: string; active: number; two_factor: number; manager_id: string | null; job_title: string | null; department: string | null; locked_until: string | null; failed_attempts: number; last_login_at: string | null; created_at: string; is_system: number; org_hidden: number }>(
     "SELECT * FROM users WHERE id = ?", id);
   // The Method365 system account is masked from everyone but itself.
   if (!u || (u.is_system && me.id !== u.id)) notFound();

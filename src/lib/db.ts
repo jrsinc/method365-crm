@@ -677,6 +677,8 @@ function migrate(db: DatabaseSync) {
   const qc2 = cols("quotes");
   for (const c of ["payment_terms", "incoterm", "customer_note"]) if (!qc2.includes(c)) db.exec(`ALTER TABLE quotes ADD COLUMN ${c} TEXT`);
   if (!qc2.includes("handling_charge")) db.exec("ALTER TABLE quotes ADD COLUMN handling_charge REAL");
+  if (!qc2.includes("ship_from")) db.exec("ALTER TABLE quotes ADD COLUMN ship_from TEXT");
+  if (!cols("sales_orders").includes("ship_from")) db.exec("ALTER TABLE sales_orders ADD COLUMN ship_from TEXT");
   // Opportunity lines keep their own lot and expiry (NULL = use the product's).
   const dlc = cols("deal_lines");
   for (const c of ["lot_number", "expiry"]) if (!dlc.includes(c)) db.exec(`ALTER TABLE deal_lines ADD COLUMN ${c} TEXT`);
@@ -788,6 +790,8 @@ function migrate(db: DatabaseSync) {
     db.exec(`UPDATE users SET is_system = 1 WHERE lower(email) = '${SYSTEM_ADMIN_EMAIL}'`);
     db.exec(`UPDATE users SET manager_id = NULL WHERE manager_id IN (SELECT id FROM users WHERE is_system = 1)`);
   }
+  // A Super Admin can leave a person off the Organogram chart (e.g. an IT or admin account).
+  if (!cols("users").includes("org_hidden")) db.exec("ALTER TABLE users ADD COLUMN org_hidden INTEGER NOT NULL DEFAULT 0");
 
   // Record visibility (one time): only Super Admins see every record. Everyone else sees records assigned
   // to them or created by them, and managers also see their team's (Organogram). The "See every record"

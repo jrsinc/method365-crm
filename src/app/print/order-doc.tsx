@@ -4,7 +4,6 @@ import { RESOURCES } from "@/lib/resources";
 import { getRecord } from "@/lib/records";
 import { get } from "@/lib/db";
 import { date, money2 } from "@/lib/format";
-import { APP_NAME, PREPARED_BY } from "@/lib/config";
 import { getBranding, logoUrl, nameStyle } from "@/lib/branding";
 import { materialLabel } from "@/lib/goods";
 import { baseCurrency } from "@/lib/settings";
@@ -54,7 +53,7 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
         <header className="flex items-start justify-between gap-6">
           <div className="min-w-0">
             {logo && <img src={logo} alt={`${brand.company_name || "Company"} logo`} className="mb-2 max-h-16 max-w-[240px] object-contain" />}
-            {ns.show && (brand.company_name || !logo) && <p className="font-semibold leading-tight" style={{ fontSize: ns.size, color: ns.color }}>{brand.company_name || APP_NAME}</p>}
+            {!logo && ns.show && brand.company_name && <p className="font-semibold leading-tight" style={{ fontSize: ns.size, color: ns.color }}>{brand.company_name}</p>}
           </div>
           <div className="text-right text-xs leading-5 text-[#52514e]">
             {brand.company_name && <p className="text-sm font-semibold text-[#18181a]">{brand.company_name}</p>}
@@ -101,6 +100,12 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
           <Box title="Shipping">
             <Row k="Incoterm" v={String(o.incoterm || "—")} />
             {so && o.expected_ship_date ? <Row k="Expected ship date" v={date(o.expected_ship_date)} /> : null}
+            {o.ship_from ? (
+              <div className="mt-1">
+                <p className="text-[#7b7a74]">Ship from</p>
+                <p className="whitespace-pre-wrap">{String(o.ship_from)}</p>
+              </div>
+            ) : null}
             <div className="mt-1">
               <p className="text-[#7b7a74]">{so ? "Ship to" : "Deliver to"}</p>
               <p className="whitespace-pre-wrap">{String(o.ship_to || "—")}</p>
@@ -157,8 +162,7 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
         <footer className="mt-8 border-t border-[#e3e2dd] pt-3 text-[11px] text-[#7b7a74]">
           {brand.document_footer && <p className="mb-1 whitespace-pre-wrap text-[#52514e]">{brand.document_footer}</p>}
           <p className="flex items-center gap-1.5">
-            <img src="/brand/method365-mark.png" alt="" className="h-3.5 w-3.5" />
-            {brand.company_name ? `${brand.company_name} · ` : ""}{so ? "Sales order" : "Purchase order"} {number} · {PREPARED_BY}
+            {so ? "Sales order" : "Purchase order"} {number}
           </p>
         </footer>
       </div>
