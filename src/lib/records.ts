@@ -7,7 +7,7 @@ import { stageProbability } from "./stage-prob";
 import { nextNumber, baseCurrency } from "./settings";
 import { moduleLevel } from "./roles";
 import { HRM } from "./hrm-config";
-import { alertRecipients, hasReports, localToday } from "./hrm";
+import { alertRecipients, localToday } from "./hrm";
 import { isCustomOption } from "./picklists";
 import { accountAddress } from "./addresses";
 import { countryName } from "./geo";
@@ -23,11 +23,12 @@ export const seesAll = (user: SessionUser) => user.role === "SUPER_ADMIN" || can
 
 /** HRM: Super Admins and roles with "HR administration" see and manage every HR record. */
 export const hrAdmin = (user: SessionUser) => user.role === "SUPER_ADMIN" || can(user, "hr.manage");
+/** Payroll: only a Super Admin adds or changes payslips, for anyone. */
+export const payrollAdmin = (user: SessionUser) => user.role === "SUPER_ADMIN";
 
 /** Who may set a record's owner (for HRM: the employee) to someone else. */
 export function canAssign(def: ResourceDef, user: SessionUser) {
-  // Payslips: HR, or a manager for people in their team (checked on save).
-  if (def.key === "payslips") return hrAdmin(user) || hasReports(user.id);
+  if (def.key === "payslips") return payrollAdmin(user);
   if (def.portal === "hrm") return hrAdmin(user);
   return can(user, "records.assign") || def.key === "tasks";
 }
@@ -86,7 +87,7 @@ export function canCreate(def: ResourceDef, user: SessionUser) {
   if (level(def, user) === "none" || level(def, user) === "view") return false;
   // HRM: anyone can ask for leave and log attendance; employees, departments and holidays are HR's.
   // Attendance is recorded by checking in and out (location + face); only HR adds entries by hand.
-  if (def.key === "payslips") return hrAdmin(user) || hasReports(user.id);
+  if (def.key === "payslips") return payrollAdmin(user);
   if (def.portal === "hrm") return def.managePerm || def.key === "attendance" ? hrAdmin(user) : true;
   return def.managePerm ? can(user, def.managePerm) : can(user, "records.write");
 }
@@ -96,10 +97,11 @@ export function canEdit(def: ResourceDef, user: SessionUser, row: Row) {
   if (def.key === "tickets") return level(def, user) !== "none" && (user.role === "SUPER_ADMIN" || row.created_by === user.id);
   if (level(def, user) === "none" || level(def, user) === "view") return false;
   if (def.portal === "hrm") {
+    if (def.key === "payslips") return payrollAdmin(user);
     if (hrAdmin(user)) return true;
     if (def.managePerm) return false;
     // Their own leave, and (managers) their team's leave and attendance. Nobody edits their own attendance.
-    if (def.key === "attendance" || def.key === "payslips") return inMyTeam(user, row.owner_id);
+    if (def.key === "attendance") return inMyTeam(user, row.owner_id);
     return row.owner_id === user.id || inMyTeam(user, row.owner_id);
   }
   if (def.managePerm) return can(user, def.managePerm);
@@ -504,8 +506,7 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
   }
   if (def.key === "payslips") {
     const owner = String(data.owner_id ?? before?.owner_id ?? "");
-    if (owner && owner === user.id && !hrAdmin(user)) errors.owner_id = "Your own payslip is added by your manager or HR.";
-    else if (owner && !hrAdmin(user) && !inMyTeam(user, owner)) errors.owner_id = "You can add payslips only for people in your team.";
+    if (!payrollAdmin(user)) errors.owner_id = "Only a Super Admin can add or change payslips.";
     const month = String(data.month ?? before?.month ?? "").trim();
     if ("month" in data) {
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) errors.month = "Use year-month, e.g. 2026-11.";

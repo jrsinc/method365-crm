@@ -130,7 +130,7 @@ export async function uploadPayslipPdf(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/payslips/${id}`;
   const row = getRecord(RESOURCES.payslips, user, id);
-  if (!row || !canEdit(RESOURCES.payslips, user, row)) go("/payslips", "Only the employee's manager or HR can attach the payslip.");
+  if (!row || !canEdit(RESOURCES.payslips, user, row)) go("/payslips", "Only a Super Admin can attach the payslip.");
   const { upload, error } = await readUpload(fd.get("file"), "pdf");
   // The record page colours its message by wording, so failures start with "Not attached".
   if (error) go(back, `Not attached: ${error}`);
