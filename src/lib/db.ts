@@ -497,6 +497,47 @@ CREATE TABLE IF NOT EXISTS hr_personal (
   same_as_local INTEGER NOT NULL DEFAULT 0, contacts TEXT, updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_by TEXT REFERENCES users(id) ON DELETE SET NULL
 );
+-- Uploaded HR files (documents, receipts, payslip PDFs), kept in the database so backups include them.
+CREATE TABLE IF NOT EXISTS hr_files (
+  id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
+  mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_documents (
+  id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, doc_type TEXT NOT NULL, title TEXT NOT NULL,
+  notes TEXT, file_id TEXT NOT NULL REFERENCES hr_files(id), uploaded_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), deactivated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS hr_timesheets (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL, notes TEXT,
+  total_hours REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'Submitted', comment TEXT,
+  decided_by TEXT REFERENCES users(id) ON DELETE SET NULL, decided_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (owner_id, date)
+);
+CREATE TABLE IF NOT EXISTS hr_timesheet_rows (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, timesheet_id TEXT NOT NULL REFERENCES hr_timesheets(id) ON DELETE CASCADE,
+  project TEXT NOT NULL, task TEXT, hours REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hr_expenses (
+  id TEXT PRIMARY KEY, number TEXT, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, date TEXT NOT NULL,
+  category TEXT NOT NULL, amount REAL NOT NULL, currency TEXT NOT NULL, merchant TEXT, description TEXT NOT NULL,
+  receipt_file_id TEXT REFERENCES hr_files(id), no_receipt INTEGER NOT NULL DEFAULT 0, no_receipt_reason TEXT,
+  status TEXT NOT NULL DEFAULT 'Submitted', decided_by TEXT REFERENCES users(id) ON DELETE SET NULL, decided_at TEXT, reject_reason TEXT,
+  reimbursed_by TEXT REFERENCES users(id) ON DELETE SET NULL, reimbursed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_payslips (
+  id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id) ON DELETE SET NULL, month TEXT NOT NULL, currency TEXT,
+  basic REAL, allowances REAL, deductions REAL, net REAL, notes TEXT, file_id TEXT REFERENCES hr_files(id),
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_hr_docs_owner ON hr_documents(owner_id);
+CREATE INDEX IF NOT EXISTS idx_hr_ts_date ON hr_timesheets(date, status);
+CREATE INDEX IF NOT EXISTS idx_hr_exp_owner ON hr_expenses(owner_id, status);
+CREATE INDEX IF NOT EXISTS idx_hr_pay_owner ON hr_payslips(owner_id, month);
+INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('expenses', 'EXP-', 1, 5);
 CREATE INDEX IF NOT EXISTS idx_hr_breaks_att ON hr_breaks(attendance_id);
 CREATE INDEX IF NOT EXISTS idx_hr_events_att ON hr_location_events(attendance_id, id);
 CREATE INDEX IF NOT EXISTS idx_hr_photos_att ON hr_photos(attendance_id);

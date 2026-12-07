@@ -46,7 +46,7 @@ export type ResourceKey =
   | "leads" | "contacts" | "accounts" | "opportunities" | "catalogue" | "quotes" | "tasks" | "activities" | "forms"
   | "cases" | "campaigns" | "approvals" | "sourcing" | "suppliers" | "documents"
   | "price-books" | "price-entries" | "supplier-prices" | "contracts" | "margin-floors" | "migration" | "tickets" | "sales-orders" | "purchase-orders"
-  | "employees" | "departments" | "leave-requests" | "holidays" | "attendance" | "work-locations";
+  | "employees" | "departments" | "leave-requests" | "holidays" | "attendance" | "work-locations" | "payslips";
 
 /** Reference dropdowns that can create a missing record on the spot from just its name. */
 export const QUICK_ADD: ResourceKey[] = ["accounts", "suppliers", "contacts", "opportunities", "catalogue", "price-books"];
@@ -762,10 +762,27 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },
+  payslips: {
+    key: "payslips", table: "hr_payslips", label: "Payroll", singular: "Payslip", portal: "hrm",
+    ownerField: "owner_id",
+    titleSql: (a) => `COALESCE((SELECT u.name FROM users u WHERE u.id = ${a}.owner_id), '') || ' · ' || ${a}.month`,
+    searchable: ["month", "notes"],
+    defaultSort: "month",
+    fields: [
+      { name: "owner_id", label: "Employee", type: "user", required: true, list: true, filter: true },
+      { name: "month", label: "Month", type: "text", required: true, list: true, help: "Year and month, e.g. 2026-11. One payslip per employee per month." },
+      { name: "currency", label: "Currency", type: "currency" },
+      { name: "basic", label: "Basic pay", type: "money", currencyField: "currency", required: true, list: true },
+      { name: "allowances", label: "Allowances", type: "money", currencyField: "currency", default: 0, list: true },
+      { name: "deductions", label: "Deductions", type: "money", currencyField: "currency", default: 0, list: true },
+      { name: "net", label: "Net pay", type: "money", currencyField: "currency", readOnly: true, list: true, help: "Basic + allowances − deductions, worked out for you." },
+      { name: "notes", label: "Notes", type: "textarea", full: true },
+    ],
+  },
 };
 
 /** HRM portal record types. */
-export const HRM_KEYS: ResourceKey[] = ["employees", "departments", "leave-requests", "holidays", "attendance", "work-locations"];
+export const HRM_KEYS: ResourceKey[] = ["employees", "departments", "leave-requests", "holidays", "attendance", "work-locations", "payslips"];
 
 export const RELATABLE: ResourceKey[] = ["leads", "contacts", "accounts", "opportunities", "quotes", "cases", "campaigns"];
 

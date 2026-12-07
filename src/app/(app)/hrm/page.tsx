@@ -5,6 +5,7 @@ import { hrAdmin, TEAM_SQL } from "@/lib/records";
 import { moduleLevel } from "@/lib/roles";
 import { AVAILABILITY, availability, faceEnrolled, hasReports, hrNow, myLeave, myTeamIds, openAttendance, openBreak } from "@/lib/hrm";
 import { HRM } from "@/lib/hrm-config";
+import { missingTimesheets } from "@/lib/hrm-reports";
 import { LEAVE_STATUSES } from "@/lib/config";
 import { date, dateTime } from "@/lib/format";
 import { QuickStatus } from "@/components/quick-status";
@@ -73,6 +74,12 @@ export default async function HrmHome() {
       WHERE l.status = 'Pending' AND l.deactivated_at IS NULL AND l.owner_id <> ?${admin ? "" : ` AND l.owner_id IN (${TEAM_SQL})`}
       ORDER BY l.start_date LIMIT 20`, ...(admin ? [user.id] : [user.id, user.id])) : [];
   const locations = get<{ n: number }>("SELECT COUNT(*) n FROM hr_locations WHERE deactivated_at IS NULL")!.n;
+  const teamFilter = admin ? "" : ` AND owner_id IN (${TEAM_SQL})`;
+  const teamParams = admin ? [user.id] : [user.id, user.id];
+  const tsReview = manager ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_timesheets WHERE status = 'Submitted' AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const tsMissing = manager ? missingTimesheets(user, day, admin).length : 0;
+  const expReview = manager ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_expenses WHERE status = 'Submitted' AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const myTimesheet = get<{ id: string; status: string; total_hours: number }>("SELECT id, status, total_hours FROM hr_timesheets WHERE owner_id = ? AND date = ?", user.id, day);
   const alerts = manager ? all<{ id: number; title: string; href: string | null; created_at: string }>(
     `SELECT id, title, href, created_at FROM notifications WHERE user_id = ? AND (href LIKE '/attendance%' OR href LIKE '/leave-requests%' OR href = '/hrm')
       ORDER BY id DESC LIMIT 8`, user.id) : [];
@@ -101,13 +108,17 @@ export default async function HrmHome() {
       ) : null}
 
       {manager && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
           <KpiCard href="/availability" label={admin ? "Employees" : "Your team"} value={managed.length} icon="users" />
           <KpiCard href="/availability?status=available" label="Checked in now" value={count("available") + count("break") + count("away") + count("unknown")} icon="clock" tone="green" />
           <KpiCard href="/availability?status=break" label="On break" value={count("break")} icon="clock" tone="blue" />
           <KpiCard href="/availability?status=away" label="Away from location" value={count("away") + count("unknown")} hint={count("unknown") ? `${count("unknown")} location unknown` : undefined} icon="alert" tone={count("away") + count("unknown") ? "red" : "green"} />
           <KpiCard href="/availability?status=leave" label="On leave today" value={count("leave")} icon="calendar" tone="violet" />
           <KpiCard href="/leave-requests?status=Pending" label="Leave requests" value={pending.length} hint="waiting for you" icon="stamp" tone={pending.length ? "amber" : "green"} />
+          <KpiCard href="/timesheets" label="Timesheets to review" value={tsReview} icon="report" tone={tsReview ? "amber" : "green"} />
+          <KpiCard href="/timesheets" label="Missing timesheets" value={tsMissing} hint="not submitted today" icon="alert" tone={tsMissing ? "red" : "green"} />
+          <KpiCard href="/work-locations" label="Locations" value={locations} icon="pin" tone="violet" />
+          <KpiCard href="/expenses?status=Submitted" label="Expenses to approve" value={expReview} icon="dollar" tone={expReview ? "amber" : "green"} />
         </div>
       )}
 
@@ -122,6 +133,13 @@ export default async function HrmHome() {
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-md bg-surface-2 p-3"><dt className="text-xs text-ink-3">Worked (net)</dt><dd className="text-lg font-semibold tabular-nums">{punch.status === "done" ? `${punch.netHours ?? 0} h` : punch.status === "in" ? "In progress" : "—"}</dd></div>
             <div className="rounded-md bg-surface-2 p-3"><dt className="text-xs text-ink-3">Breaks</dt><dd className="text-lg font-semibold tabular-nums">{punch.breakMinutes} min</dd></div>
+            <div className="col-span-2 rounded-md bg-surface-2 p-3">
+              <dt className="text-xs text-ink-3">Today&apos;s timesheet</dt>
+              <dd className="flex items-baseline justify-between">
+                <span className="font-semibold">{myTimesheet ? `${myTimesheet.status} · ${myTimesheet.total_hours} h` : "Not submitted"}</span>
+                <Link href={myTimesheet ? `/timesheets/${myTimesheet.id}` : `/timesheets/edit?date=${day}`} className="text-xs text-accent hover:underline">{myTimesheet ? "Open" : "Fill in"}</Link>
+              </dd>
+            </div>
             <div className="col-span-2 rounded-md bg-surface-2 p-3">
               <dt className="text-xs text-ink-3">Paid leave left in {leave.year}</dt>
               <dd className="flex items-baseline justify-between">

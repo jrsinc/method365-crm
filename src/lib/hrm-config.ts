@@ -24,3 +24,6 @@ export const HRM = {
 };
 
 export const BREAK_LABEL: Record<string, string> = { lunch: "Lunch break", short: "Short break" };
+
+/** Expense claim statuses and their badge colours. */
+export const EXPENSE_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Submitted: "blue", Approved: "amber", Rejected: "red", Reimbursed: "green", Withdrawn: "gray" };

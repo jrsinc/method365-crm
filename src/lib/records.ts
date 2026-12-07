@@ -7,7 +7,7 @@ import { stageProbability } from "./stage-prob";
 import { nextNumber, baseCurrency } from "./settings";
 import { moduleLevel } from "./roles";
 import { HRM } from "./hrm-config";
-import { alertRecipients, localToday } from "./hrm";
+import { alertRecipients, hasReports, localToday } from "./hrm";
 import { isCustomOption } from "./picklists";
 import { accountAddress } from "./addresses";
 import { countryName } from "./geo";
@@ -26,6 +26,8 @@ export const hrAdmin = (user: SessionUser) => user.role === "SUPER_ADMIN" || can
 
 /** Who may set a record's owner (for HRM: the employee) to someone else. */
 export function canAssign(def: ResourceDef, user: SessionUser) {
+  // Payslips: HR, or a manager for people in their team (checked on save).
+  if (def.key === "payslips") return hrAdmin(user) || hasReports(user.id);
   if (def.portal === "hrm") return hrAdmin(user);
   return can(user, "records.assign") || def.key === "tasks";
 }
@@ -84,6 +86,7 @@ export function canCreate(def: ResourceDef, user: SessionUser) {
   if (level(def, user) === "none" || level(def, user) === "view") return false;
   // HRM: anyone can ask for leave and log attendance; employees, departments and holidays are HR's.
   // Attendance is recorded by checking in and out (location + face); only HR adds entries by hand.
+  if (def.key === "payslips") return hrAdmin(user) || hasReports(user.id);
   if (def.portal === "hrm") return def.managePerm || def.key === "attendance" ? hrAdmin(user) : true;
   return def.managePerm ? can(user, def.managePerm) : can(user, "records.write");
 }
@@ -96,7 +99,7 @@ export function canEdit(def: ResourceDef, user: SessionUser, row: Row) {
     if (hrAdmin(user)) return true;
     if (def.managePerm) return false;
     // Their own leave, and (managers) their team's leave and attendance. Nobody edits their own attendance.
-    if (def.key === "attendance") return inMyTeam(user, row.owner_id);
+    if (def.key === "attendance" || def.key === "payslips") return inMyTeam(user, row.owner_id);
     return row.owner_id === user.id || inMyTeam(user, row.owner_id);
   }
   if (def.managePerm) return can(user, def.managePerm);
@@ -499,6 +502,23 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
       data.decided_at = now();
     }
   }
+  if (def.key === "payslips") {
+    const owner = String(data.owner_id ?? before?.owner_id ?? "");
+    if (owner && owner === user.id && !hrAdmin(user)) errors.owner_id = "Your own payslip is added by your manager or HR.";
+    else if (owner && !hrAdmin(user) && !inMyTeam(user, owner)) errors.owner_id = "You can add payslips only for people in your team.";
+    const month = String(data.month ?? before?.month ?? "").trim();
+    if ("month" in data) {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) errors.month = "Use year-month, e.g. 2026-11.";
+      else data.month = month;
+    }
+    if (owner && month && get("SELECT 1 FROM hr_payslips WHERE owner_id = ? AND month = ? AND id <> ? AND deactivated_at IS NULL", owner, month, String(before?.id ?? ""))) {
+      errors.month = "This employee already has a payslip for this month. Open that one to change it.";
+    }
+    if (!before && !data.currency) data.currency = baseCurrency().code;
+    const n = (k: string) => Number(data[k] ?? before?.[k] ?? 0) || 0;
+    data.net = Math.round((n("basic") + n("allowances") - n("deductions")) * 100) / 100;
+    if (data.net < 0) errors.deductions = "Deductions are more than basic pay plus allowances.";
+  }
   if (def.key === "work-locations") {
     for (const [k, max] of [["latitude", 90], ["longitude", 180]] as const) {
       if (!(k in data) || data[k] == null) continue;
@@ -601,6 +621,9 @@ export function insertRecord(
       notify(String(data.owner_id), `${user.name} assigned you a task: ${String(data.title ?? "")}`, `/tasks/${id}`, { heading: "New task for you" });
     }
     if (def.key === "leave-requests") leaveNotify(user, id, data, null);
+    if (def.key === "payslips" && data.owner_id && data.owner_id !== user.id) {
+      notify(String(data.owner_id), `Your payslip for ${String(data.month)} is ready`, `/payslips/${id}`, { heading: "New payslip" });
+    }
     return { ok: true as const, id };
   });
 }

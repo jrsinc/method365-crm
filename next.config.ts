@@ -9,9 +9,9 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   serverExternalPackages: [],
   allowedDevOrigins: TUNNELS,
-  // 5 MB: company logo uploads (logo capped at 1 MB) and quote PDFs attached to emails (capped at about 2 MB).
+  // 12 MB: HR documents, receipts and payslip PDFs (10 MB each); company logos (1 MB) and quote PDFs for emails (about 2 MB).
   experimental: {
-    serverActions: { allowedOrigins: TUNNELS, bodySizeLimit: "5mb" },
+    serverActions: { allowedOrigins: TUNNELS, bodySizeLimit: "12mb" },
     // Pages loaded ahead when a link is pointed at (components/link.tsx) are kept 30 s, not the default 5 min,
     // so a page opened again shows current data. Any save (server action) clears them anyway.
     staleTimes: { static: 30 },

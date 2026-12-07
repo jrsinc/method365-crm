@@ -59,6 +59,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
       title: "Time & attendance",
       items: [
         { href: "/attendance", label: "Attendance", icon: "clock" },
+        { href: "/timesheets", label: "Timesheet", icon: "report" },
         { href: "/leave-requests", label: "Leave", icon: "calendar" },
         { href: "/holidays", label: "Holidays", icon: "flag" },
       ],
@@ -66,6 +67,9 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     {
       title: "Records",
       items: [
+        { href: "/payslips", label: "Payroll", icon: "dollar" },
+        { href: "/hr-documents", label: "Documents", icon: "folder" },
+        { href: "/expenses", label: "Expenses", icon: "quote" },
         { href: "/my-details", label: "My details", icon: "file" },
         { href: "/face-id", label: "Face ID", icon: "shield" },
       ],

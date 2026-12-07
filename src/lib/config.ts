@@ -121,6 +121,10 @@ export const LEAVE_TYPES = ["Paid leave", "Sick leave", "Casual leave", "Unpaid 
 export const LEAVE_STATUSES = ["Pending", "Approved", "Rejected", "Cancelled"];
 export const HOLIDAY_TYPES = ["Public holiday", "Company holiday", "Optional holiday"];
 export const ATTENDANCE_STATUSES = ["Present", "Remote", "Half day", "Absent", "On leave"];
+export const HR_DOC_TYPES = ["Offer letter", "Cover letter", "Job description", "Appointment letter", "Payslip", "Policy", "ID proof", "Other"];
+/** What employees may upload for themselves; everything else is uploaded by their manager or HR. */
+export const HR_DOC_SELF = ["Cover letter", "ID proof"];
+export const EXPENSE_CATEGORIES = ["Travel", "Fuel", "Meals", "Accommodation", "Office supplies", "Internet / phone", "Client entertainment", "Training", "Medical", "Other"];
 
 export const TASK_STATUSES = ["Open", "In Progress", "Done", "Cancelled"];
 export const TASK_PRIORITIES = ["Low", "Normal", "High", "Urgent"];
