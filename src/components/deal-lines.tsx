@@ -14,17 +14,17 @@ import { unitOf, type GoodsInfo } from "@/lib/goods";
 type Line = {
   id: string; product_id: string | null; description: string; quantity: number; target_price: number | null; status: string | null; sku: string | null;
   dosage_form?: string | null; pack_size?: string | null; sourcing_href: string;
-  weight_kg?: number | null; length_cm?: number | null; width_cm?: number | null; height_cm?: number | null;
+  weight_g?: number | null; length_in?: number | null; width_in?: number | null; height_in?: number | null;
 } & GoodsInfo;
 type Product = { id: string; name: string; sku: string | null; status: string; unit_price: number; lot_number: string | null; expiry: string | null; material_id: string | null; number?: string | null };
 
-const kg = (n: number) => `${Number(n.toFixed(3)).toLocaleString("en-US")} kg`;
-/** "0.12 kg · 10 × 5 × 3 cm" for a line's product (each pack). */
-function sizeText(l: { weight_kg?: number | null; length_cm?: number | null; width_cm?: number | null; height_cm?: number | null }) {
-  const dims = [l.length_cm, l.width_cm, l.height_cm];
+const grams = (n: number) => `${Number(n.toFixed(2)).toLocaleString("en-US")} g`;
+/** "120 g · 4 × 2 × 1.2 in" for a line's product (each pack). */
+function sizeText(l: { weight_g?: number | null; length_in?: number | null; width_in?: number | null; height_in?: number | null }) {
+  const dims = [l.length_in, l.width_in, l.height_in];
   return [
-    l.weight_kg != null ? `${kg(Number(l.weight_kg))} per pack` : "",
-    dims.some((d) => d != null) ? `${dims.map((d) => (d == null ? "?" : Number(d))).join(" × ")} cm` : "",
+    l.weight_g != null ? `${grams(Number(l.weight_g))} per pack` : "",
+    dims.some((d) => d != null) ? `${dims.map((d) => (d == null ? "?" : Number(d))).join(" × ")} in` : "",
   ].filter(Boolean).join(" · ");
 }
 
@@ -55,7 +55,7 @@ export function DealLines({
   const pickedId = useRef<HTMLInputElement>(null);
   const fmt = (n: number | null) => (n == null ? "—" : new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(n));
   const total = lines.reduce((s, l) => s + (l.target_price ?? 0) * l.quantity, 0);
-  const totalKg = lines.reduce((s, l) => s + (Number(l.weight_kg) || 0) * l.quantity, 0);
+  const totalG = lines.reduce((s, l) => s + (Number(l.weight_g) || 0) * l.quantity, 0);
 
   return (
     <div>
@@ -105,7 +105,7 @@ export function DealLines({
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr><td colSpan={5} className="px-3 py-2 text-right text-xs text-ink-2">Total{totalKg ? ` · ${kg(totalKg)} total weight` : ""}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(total)}</td><td data-nocopy /></tr></tfoot>
+            <tfoot><tr><td colSpan={5} className="px-3 py-2 text-right text-xs text-ink-2">Total{totalG ? ` · ${grams(totalG)} total weight` : ""}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(total)}</td><td data-nocopy /></tr></tfoot>
           </table>
         </div>
       )}

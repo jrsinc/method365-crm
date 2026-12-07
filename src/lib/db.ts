@@ -679,6 +679,15 @@ function migrate(db: DatabaseSync) {
       width_cm  = CASE WHEN width_in  IS NOT NULL THEN round(width_in  * 2.54, 2) END,
       height_cm = CASE WHEN height_in IS NOT NULL THEN round(height_in * 2.54, 2) END`);
   }
+  // Back to grams and inches (kg / cm were used for a while): copy the current values over once.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.product_units_g_in'").get()) {
+    db.exec(`UPDATE products SET
+      weight_g  = CASE WHEN weight_kg IS NOT NULL THEN round(weight_kg * 1000, 2) END,
+      length_in = CASE WHEN length_cm IS NOT NULL THEN round(length_cm / 2.54, 2) END,
+      width_in  = CASE WHEN width_cm  IS NOT NULL THEN round(width_cm  / 2.54, 2) END,
+      height_in = CASE WHEN height_cm IS NOT NULL THEN round(height_cm / 2.54, 2) END`);
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migr.product_units_g_in', '1')").run();
+  }
   // Storage / shipping temperature (Temp. requirement).
   if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");
   // Material ID: given automatically (MAT-00001…) and never repeated. Existing products get one in creation order.
