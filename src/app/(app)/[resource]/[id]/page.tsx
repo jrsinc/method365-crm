@@ -738,7 +738,7 @@ function OpportunityLines({ row, editable, user }: { row: Row; editable: boolean
   const lines = all<{ id: string; product_id: string | null; description: string; quantity: number; target_price: number | null; status: string | null; sku: string | null } & GoodsInfo>(
     `SELECT l.id, l.product_id, l.description, l.quantity, l.target_price, p.status, p.sku, p.dosage_form, p.pack_size, p.material_id_type, p.material_id, p.manufacturer, p.hts_code, p.uom, p.remark,
             COALESCE(l.lot_number, p.lot_number) AS lot_number, COALESCE(l.expiry, p.expiry) AS expiry,
-            p.weight_kg, p.length_cm, p.width_cm, p.height_cm
+            p.weight_g, p.length_in, p.width_in, p.height_in
        FROM deal_lines l LEFT JOIN products p ON p.id = l.product_id WHERE l.deal_id = ? ORDER BY l.position`, id);
   const products = all<{ id: string; name: string; sku: string | null; status: string; unit_price: number; lot_number: string | null; expiry: string | null; material_id: string | null; number: string | null }>(
     "SELECT id, name, sku, status, unit_price, lot_number, expiry, material_id, number FROM products ORDER BY name");

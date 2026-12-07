@@ -8,6 +8,7 @@ import { FIELD_LABELS } from "@/lib/format";
 import { COUNTRIES, countryName, statesOf } from "@/lib/geo";
 import { ProductLookupDialog, createFromRegister } from "./product-lookup-dialog";
 import { HtsField } from "./hts-field";
+import { WeightField } from "./weight-field";
 import { NewProductDialog } from "./new-product-dialog";
 import { ADD_PRODUCT } from "./search-select";
 
@@ -498,6 +499,7 @@ export function RecordForm({
             }
             default: {
               if (f.name === "hts_code") { control = <HtsField common={common} defaultValue={v(f.name)} />; break; }
+              if (f.name === "weight_g") { control = <WeightField common={common} defaultValue={v(f.name)} />; break; }
               const type = { email: "email", phone: "tel", url: "url", number: "number", money: "number", percent: "number", date: "date", datetime: "datetime-local" }[f.type as string] ?? "text";
               const val = v(f.name);
               const sug = f.suggest ? options.refs[f.suggest] : undefined;
