@@ -32,7 +32,6 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
     "SELECT name, contact_name, email, phone, city, state, zip, country FROM suppliers WHERE id = ?", o.supplier_id as string) : null;
   const quote = so && o.quote_id ? get<{ number: string | null }>("SELECT number FROM quotes WHERE id = ?", o.quote_id as string) : null;
   const opp = o.deal_id ? get<{ number: string | null }>("SELECT number FROM deals WHERE id = ?", o.deal_id as string) : null;
-  const salesOrder = !so && o.sales_order_id ? get<{ number: string | null }>("SELECT number FROM sales_orders WHERE id = ?", o.sales_order_id as string) : null;
   const owner = o.owner_id ? get<{ name: string; job_title: string | null; email: string }>("SELECT name, job_title, email FROM users WHERE id = ?", o.owner_id as string) : null;
 
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
@@ -93,7 +92,6 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
             <Row k={so ? "Order date" : "PO date"} v={date(o.order_date || o.created_at)} />
             {so ? <Row k="Customer PO #" v={String(o.customer_po || "—")} strong /> : <Row k="Expected delivery" v={o.expected_date ? date(o.expected_date) : "—"} strong />}
             {quote?.number && <Row k="Our quote" v={quote.number} />}
-            {salesOrder?.number && <Row k="Sales order" v={salesOrder.number} />}
             {opp?.number && <Row k="Opportunity" v={opp.number} />}
             <Row k="Payment terms" v={String(o.payment_terms || "—")} />
           </Box>

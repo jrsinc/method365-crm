@@ -17,7 +17,7 @@ const TITLES: [string, string][] = [
   ["/calendar", "Calendar"], ["/outlook", "Outlook"], ["/documents", "Documents"], ["/import", "Import"],
   ["/migration", "Migration"], ["/audit-logs", "Audit Logs"], ["/settings", "Settings"], ["/admin", "Settings"],
   ["/profile", "Settings"], ["/forms", "Web Forms"], ["/search", "Search"], ["/guide", "User Guide"],
-  ["/hrm", "HRM Home"], ["/employees", "Employees"], ["/departments", "Departments"], ["/leave-requests", "Leave"],
+  ["/hrm", "HRM Home"], ["/employees", "Employees"], ["/departments", "Departments"], ["/leave-requests", "Leave"], ["/leave-policy", "Leave policy"],
   ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"], ["/projects", "Projects"],
   ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
   ["/timesheets", "Timesheet"], ["/payslips", "Payroll"], ["/hr-documents", "Documents"], ["/expenses", "Expenses"],

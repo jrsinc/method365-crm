@@ -157,7 +157,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </Card>
           <Security />
           <Numbering />
-          <Currencies />
+          <Currencies searchParams={Promise.resolve(sp)} back={`/settings${tab ? `?tab=${tab}` : ""}`} />
           <Card title="Web forms"><Link href="/forms" className="text-accent hover:underline">Manage lead-capture web forms →</Link></Card>
         </div>
       )}

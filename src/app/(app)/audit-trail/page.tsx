@@ -15,7 +15,7 @@ const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 /** Where an entry's record can be opened. */
 const LINKS: Record<string, string> = {
-  attendance: "/attendance", "leave-requests": "/leave-requests", timesheet: "/timesheets", payslips: "/payslips", expense: "/expenses",
+  attendance: "/attendance", "leave-requests": "/leave-requests", "leave-policy": "/leave-policy", timesheet: "/timesheets", payslips: "/payslips", expense: "/expenses",
   asset: "/assets", "asset-request": "/asset-requests", "asset-ticket": "/asset-tickets", employees: "/employees", "work-locations": "/work-locations", projects: "/projects",
 };
 

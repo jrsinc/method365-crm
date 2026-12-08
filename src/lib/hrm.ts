@@ -4,6 +4,7 @@ import { viewTimeZone } from "./format";
 import { HRM } from "./hrm-config";
 import { notify } from "./notify";
 import { roleHas } from "./roles";
+import { paidAllowance, sickAllowance } from "./leave-policy";
 import type { SessionUser } from "./auth/session";
 
 /* ---------- time ---------- */
@@ -61,21 +62,23 @@ export function myTeamIds(userId: string): Set<string> {
 
 /* ---------- leave balance ---------- */
 
-export type LeaveBalance = { type: string; allowance: number; used: number; pending: number };
+export type LeaveBalance = { type: string; allowance: number; used: number; pending: number; yearly: number; perMonth?: number; monthly?: boolean };
 
 /** This year's paid and sick leave: allowance, approved days and days waiting for approval. */
 export function myLeave(userId: string, day: string) {
-  const emp = get<{ id: string; annual_leave_days: number | null; sick_leave_days: number | null }>(
-    "SELECT id, annual_leave_days, sick_leave_days FROM hr_employees WHERE user_id = ? AND deactivated_at IS NULL", userId);
+  const emp = get<{ id: string }>("SELECT id FROM hr_employees WHERE user_id = ? AND deactivated_at IS NULL", userId);
   const year = day.slice(0, 4);
   const sums = all<{ leave_type: string; status: string; d: number }>(
     `SELECT leave_type, status, COALESCE(SUM(days), 0) d FROM hr_leave
       WHERE owner_id = ? AND status IN ('Approved','Pending') AND substr(start_date, 1, 4) = ? AND deactivated_at IS NULL
       GROUP BY leave_type, status`, userId, year);
   const of = (type: string, status: string) => sums.find((s) => s.leave_type === type && s.status === status)?.d ?? 0;
+  // Paid leave: what has built up so far this year under the company leave policy (or the person's own yearly number).
+  const paid = paidAllowance(userId, day);
+  const sick = sickAllowance(userId);
   const balances: LeaveBalance[] = [
-    { type: "Paid leave", allowance: emp?.annual_leave_days ?? HRM.defaultPaidLeave, used: of("Paid leave", "Approved"), pending: of("Paid leave", "Pending") },
-    ...(emp ? [{ type: "Sick leave", allowance: emp.sick_leave_days ?? 0, used: of("Sick leave", "Approved"), pending: of("Sick leave", "Pending") }] : []),
+    { type: "Paid leave", allowance: paid.earned, yearly: paid.yearly, perMonth: paid.perMonth, monthly: paid.monthly, used: of("Paid leave", "Approved"), pending: of("Paid leave", "Pending") },
+    ...(emp ? [{ type: "Sick leave", allowance: sick, yearly: sick, used: of("Sick leave", "Approved"), pending: of("Sick leave", "Pending") }] : []),
   ];
   return { employeeId: emp?.id ?? null, balances, year };
 }

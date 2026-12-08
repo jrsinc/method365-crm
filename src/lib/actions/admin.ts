@@ -2,6 +2,7 @@
 
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requirePerm } from "../auth/dal";
 import { get, newId, run, tx } from "../db";
 
@@ -264,3 +265,30 @@ export async function toggleCurrency(code: string, fd?: FormData) {
   revalidatePath("/admin/currencies");
 }
 
+
+const ratesBack = (fd?: FormData) => { const b = String(fd?.get("back") ?? ""); return /^\/(admin\/currencies|settings)(\?tab=[a-z-]+)?$/.test(b) ? b : "/admin/currencies"; };
+const withMsg = (b: string, k: "ok" | "msg", m: string) => `${b}${b.includes("?") ? "&" : "?"}${k}=${encodeURIComponent(m)}`;
+
+/** Fetch today's market rates now (Super Admin / admin). */
+export async function updateRatesNow(fd?: FormData) {
+  const admin = await requirePerm("admin");
+  if (!(await pwOk(admin, fd, "currencies", null))) redirect(withMsg(ratesBack(fd), "msg", WRONG));
+  const { refreshRates } = await import("../fx-rates");
+  const r = await refreshRates();
+  await audit(admin, "settings.currency_rates", "currencies", null, { updated: r.updated, missing: r.missing, error: r.error ?? null });
+  revalidatePath("/", "layout");
+  const msg = r.error ?? `Market rates loaded: ${r.updated} rate${r.updated === 1 ? "" : "s"} changed${r.missing.length ? `. No market rate for ${r.missing.join(", ")}, so those stay as they are` : ""}.`;
+  redirect(withMsg(ratesBack(fd), r.error ? "msg" : "ok", msg));
+}
+
+/** Turn the automatic daily market-rate update on or off. */
+export async function setAutoRates(on: boolean, fd?: FormData) {
+  const admin = await requirePerm("admin");
+  if (!(await pwOk(admin, fd, "currencies", null))) redirect(withMsg(ratesBack(fd), "msg", WRONG));
+  const { setFxAuto, refreshRates } = await import("../fx-rates");
+  setFxAuto(on);
+  await audit(admin, "settings.currency_auto", "currencies", null, { auto: on });
+  if (on) await refreshRates();
+  revalidatePath("/", "layout");
+  redirect(withMsg(ratesBack(fd), "ok", (on ? "Rates now follow the market and update automatically." : "Automatic updates are off. Rates stay as you set them.")));
+}

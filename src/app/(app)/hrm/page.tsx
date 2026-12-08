@@ -12,6 +12,7 @@ import { QuickStatus } from "@/components/quick-status";
 import { PunchCard, type PunchState } from "@/components/hrm/punch-card";
 import { BrowserAlertsButton } from "@/components/hrm/tracker";
 import { Avatar, Card, KpiCard, LinkButton, Notice, cx } from "@/components/ui";
+import { days as leaveDays } from "@/lib/leave-policy";
 
 export const metadata = { title: "HRM dashboard" };
 
@@ -150,7 +151,7 @@ export default async function HrmHome() {
             <div className="col-span-2 rounded-md bg-surface-2 p-3">
               <dt className="text-xs text-ink-3">Paid leave left in {leave.year}</dt>
               <dd className="flex items-baseline justify-between">
-                <span className="text-lg font-semibold tabular-nums">{paid.allowance - paid.used} of {paid.allowance} days</span>
+                <span className="text-lg font-semibold tabular-nums">{leaveDays(Math.max(0, paid.allowance - paid.used))} days{paid.monthly ? <span className="ml-1 text-xs font-normal text-ink-3">({leaveDays(paid.allowance)} of {leaveDays(paid.yearly)} built up)</span> : <span className="ml-1 text-xs font-normal text-ink-3">of {leaveDays(paid.yearly)}</span>}</span>
                 {myPending > 0 && <Link href={`/leave-requests?owner_id=${user.id}&status=Pending`} className="text-xs text-accent hover:underline">{myPending} waiting</Link>}
               </dd>
             </div>

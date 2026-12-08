@@ -15,6 +15,7 @@ import { LocationPicker } from "@/components/hrm/location-picker";
 import { all } from "@/lib/db";
 import { baseCurrency } from "@/lib/settings";
 import { GOODS_SQL, type GoodsInfo } from "@/lib/goods";
+import { LeavePolicyCard } from "@/components/hrm/leave-policy-card";
 
 export default async function NewPage({ params, searchParams }: { params: Promise<{ resource: string }>; searchParams: Promise<SP> }) {
   const [{ resource }, sp] = await Promise.all([params, searchParams]);
@@ -120,6 +121,7 @@ export default async function NewPage({ params, searchParams }: { params: Promis
           : relatedTitle ? `Linked to ${relatedTitle}` : undefined}
         crumbs={[{ href: `/${def.key}`, label: def.label }]}
       />
+      {def.key === "leave-requests" && <LeavePolicyCard user={user} />}
       <Card>
         <RecordForm
           fields={def.fields}

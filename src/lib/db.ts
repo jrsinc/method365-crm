@@ -610,6 +610,8 @@ export function getDb(): DatabaseSync {
   if (DB_PATH !== ":memory:") setTimeout(() => { void import("./backup").then((m) => m.startAutoBackup()).catch((e) => console.error("[backup]", e)); }, 0);
   // HRM: "tracking lost" and break-overrun alerts, checked every minute.
   if (DB_PATH !== ":memory:") setTimeout(() => { void import("./hrm-jobs").then((m) => m.startHrmJobs()).catch((e) => console.error("[hrm-jobs]", e)); }, 0);
+  // Currency rates: follow the market (daily feed) unless turned off on Admin → Currencies.
+  if (DB_PATH !== ":memory:") setTimeout(() => { void import("./fx-rates").then((m) => m.startFxJobs()).catch((e) => console.error("[fx]", e)); }, 0);
   return db;
 }
 
@@ -711,6 +713,14 @@ function migrate(db: DatabaseSync) {
       width_in  = CASE WHEN width_cm  IS NOT NULL THEN round(width_cm  / 2.54, 2) END,
       height_in = CASE WHEN height_cm IS NOT NULL THEN round(height_cm / 2.54, 2) END`);
     db.prepare("INSERT INTO settings (key, value) VALUES ('migr.product_units_g_in', '1')").run();
+  }
+  // Leave policy: the employee form used to fill in 18 paid / 10 sick days by itself. Those automatic numbers are
+  // cleared once, so those people follow the company default from the Leave policy; other numbers are kept.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.leave_company_default'").get()) {
+    const oldPaid = Number(process.env.DEFAULT_PAID_LEAVE) >= 0 && String(process.env.DEFAULT_PAID_LEAVE ?? "").trim() !== "" ? Number(process.env.DEFAULT_PAID_LEAVE) : 18;
+    db.prepare("UPDATE hr_employees SET annual_leave_days = NULL WHERE annual_leave_days = ?").run(oldPaid);
+    db.exec("UPDATE hr_employees SET sick_leave_days = NULL WHERE sick_leave_days = 10");
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migr.leave_company_default', '1')").run();
   }
   // Storage / shipping temperature (Temp. requirement).
   if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");

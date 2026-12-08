@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AttendanceReport } from "@/components/hrm/attendance-report";
+import { HolidayCalendar } from "@/components/hrm/holiday-calendar";
 import Link from "@/components/link";
 import { requireModule, can } from "@/lib/auth/dal";
 import { moduleOf } from "@/lib/roles";
@@ -15,6 +16,7 @@ import { Card, Empty, Input, LinkButton, Notice, Select, Button, KpiCard, cx } f
 import { Icon } from "@/components/icons";
 import { CopyTableButton } from "@/components/copy-table";
 import { MODULE_META, chipCounts, moduleStats } from "@/lib/module-meta";
+import { LeavePolicyCard } from "@/components/hrm/leave-policy-card";
 import { money } from "@/lib/format";
 
 export async function generateMetadata({ params }: { params: Promise<{ resource: string }> }) {
@@ -29,6 +31,8 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const user = await requireModule(moduleOf(def.key));
   // HRM attendance has its own report (dates, breaks, net hours, alerts, face snapshots, daily updates).
   if (def.key === "attendance") return <AttendanceReport user={user} sp={sp} canAdd={canCreate(def, user)} />;
+  // Holidays: a colour-coded year calendar (holidays by type, weekends, the person's own leave) and the year's list.
+  if (def.key === "holidays" && str(sp, "view") !== "table" && !(user.role === "SUPER_ADMIN" && str(sp, "deactivated") === "1")) return <HolidayCalendar user={user} sp={sp} canAdd={canCreate(def, user)} />;
   const base = `/${def.key}`;
 
   const filters: Record<string, string> = {};
@@ -108,6 +112,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         <h1 className="sr-only">{def.label}</h1>
         {def.key === "opportunities" && <LinkButton href="/pipeline">Board view</LinkButton>}
         {def.key === "activities" && <LinkButton href="/calendar">Calendar view</LinkButton>}
+        {def.key === "holidays" && <LinkButton href="/holidays">Calendar view</LinkButton>}
         {def.key === "catalogue" && <LinkButton href="/pricing/products">Sales &amp; supplier prices</LinkButton>}
         {def.key === "catalogue" && <LinkButton href="/hts-check">HTS code check</LinkButton>}
         {user.role === "SUPER_ADMIN" && (showDeactivated
@@ -116,6 +121,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         {copy && copy.rows.length > 0 && <CopyTableButton headers={copy.headers} rows={copy.rows} />}
         {writable && <LinkButton href={`${base}/new`} variant="primary"><Icon name="plus" size={15} />{meta?.addLabel ?? `Add ${def.singular}`}</LinkButton>}
       </div>
+      {def.key === "leave-requests" && <LeavePolicyCard user={user} />}
       {msg && <Notice tone="green">{msg}</Notice>}
       {showDeactivated && <div className="mt-3"><Notice tone="amber">Showing deactivated {def.label.toLowerCase()} only. Open one to reactivate or delete it.</Notice></div>}
       {stats.length > 0 && (

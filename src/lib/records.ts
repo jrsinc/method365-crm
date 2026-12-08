@@ -6,12 +6,12 @@ import { getResource, RESOURCES, type Field, type ResourceDef, type ResourceKey 
 import { stageProbability } from "./stage-prob";
 import { nextNumber, baseCurrency } from "./settings";
 import { moduleLevel } from "./roles";
-import { HRM } from "./hrm-config";
 import { alertRecipients, localToday } from "./hrm";
 import { isCustomOption } from "./picklists";
 import { accountAddress } from "./addresses";
 import { countryName } from "./geo";
 import { DISCOUNT_GATED, discountBlockMessage, discountNeedsApproval } from "./discounts";
+import { days as leaveDays, paidAllowance } from "./leave-policy";
 import { notify } from "./notify";
 
 export const PAGE_SIZE = 25;
@@ -489,13 +489,15 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
       if (clash) errors.start_date = `This overlaps a ${clash.status.toLowerCase()} request (${clash.start_date} to ${clash.end_date}).`;
       // Paid leave can't go over the yearly balance (approved leave this year).
       if (type === "Paid leave" && !clash) {
-        const allowance = get<{ a: number | null }>("SELECT annual_leave_days a FROM hr_employees WHERE user_id = ? AND deactivated_at IS NULL", owner)?.a ?? HRM.defaultPaidLeave;
+        // What has built up by the first day of this leave (company leave policy, or the person's own yearly number).
+        const pa = paidAllowance(owner, start);
+        const allowance = pa.earned;
         const used = get<{ d: number }>(
           `SELECT COALESCE(SUM(days), 0) d FROM hr_leave WHERE owner_id = ? AND id <> ? AND status = 'Approved' AND leave_type = 'Paid leave'
              AND substr(start_date, 1, 4) = ? AND deactivated_at IS NULL`, owner, String(before?.id ?? ""), start.slice(0, 4))!.d;
         const want = Number(data.days ?? before?.days ?? 0);
         if (used + want > allowance) {
-          errors.start_date = `Not enough paid leave: ${Math.max(0, allowance - used)} of ${allowance} days left in ${start.slice(0, 4)}, and this needs ${want}.`;
+          errors.start_date = `Not enough paid leave: ${leaveDays(Math.max(0, allowance - used))} day(s) available on ${start}${pa.monthly ? ` (${leaveDays(pa.perMonth)} a month, ${leaveDays(allowance)} built up by then)` : ` of ${leaveDays(allowance)} for ${start.slice(0, 4)}`}, and this needs ${leaveDays(want)}.`;
         }
       }
     }
