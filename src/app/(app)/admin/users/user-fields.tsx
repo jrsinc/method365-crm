@@ -4,12 +4,14 @@ import { RoleSelect } from "@/components/role-select";
 
 type V = { id?: string; name?: string; email?: string; role?: string; active?: number; two_factor?: number; manager_id?: string | null; job_title?: string | null; department?: string | null; org_hidden?: number };
 
-export function UserFields({ v = {}, isNew, roles, people, canCreateRole }: {
+export function UserFields({ v = {}, isNew, roles, people, canCreateRole, departments = [] }: {
   v?: V; isNew?: boolean;
   /** Super Admins: the role dropdown offers "Create a new role". */
   canCreateRole?: boolean;
   roles: { key: string; label: string; description: string | null }[];
   people: { id: string; name: string }[];
+  /** HRM departments, offered as suggestions for Department. */
+  departments?: string[];
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -27,7 +29,8 @@ export function UserFields({ v = {}, isNew, roles, people, canCreateRole }: {
         </Select>
       </div>
       <div><Label htmlFor="u_title">Job title</Label><Input id="u_title" name="job_title" defaultValue={v.job_title ?? ""} /></div>
-      <div><Label htmlFor="u_dept">Department</Label><Input id="u_dept" name="department" defaultValue={v.department ?? ""} /></div>
+      <div><Label htmlFor="u_dept">Department</Label><Input id="u_dept" name="department" defaultValue={v.department ?? ""} list="u_dept_list" autoComplete="off" />
+        <datalist id="u_dept_list">{departments.map((d) => <option key={d} value={d} />)}</datalist></div>
       {isNew && (
         <div>
           <Label htmlFor="u_pw">Initial password</Label>

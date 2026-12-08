@@ -675,8 +675,6 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "phone", label: "Phone", type: "phone" },
       { name: "date_of_birth", label: "Date of birth", type: "date" },
       { name: "location_id", label: "Check in only at", type: "ref", ref: "work-locations", help: "Leave empty to allow check-in at any work location." },
-      { name: "annual_leave_days", label: "Paid leave per year (days)", type: "number", help: "Leave blank to use the company default from the Leave policy." },
-      { name: "sick_leave_days", label: "Sick leave per year (days)", type: "number", help: "Leave blank to use the company default from the Leave policy." },
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },
@@ -796,7 +794,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
 };
 
 /** HRM portal record types. */
-export const HRM_KEYS: ResourceKey[] = ["employees", "departments", "leave-requests", "holidays", "attendance", "work-locations", "payslips", "projects"];
+export const HRM_KEYS: ResourceKey[] = ["departments", "leave-requests", "holidays", "attendance", "work-locations", "payslips", "projects"];
 
 export const RELATABLE: ResourceKey[] = ["leads", "contacts", "accounts", "opportunities", "quotes", "cases", "campaigns"];
 

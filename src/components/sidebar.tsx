@@ -78,7 +78,6 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     {
       title: "Administration",
       items: [
-        { href: "/employees", label: "Employees", icon: "users" },
         { href: "/departments", label: "Departments", icon: "building" },
         { href: "/work-locations", label: "Locations", icon: "pin" },
         { href: "/projects", label: "Projects", icon: "folder" },

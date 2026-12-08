@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
     // so a page opened again shows current data. Any save (server action) clears them anyway.
     staleTimes: { static: 30 },
   },
+  // The Employees module is gone: a person is a user, and their HR details are on their user page.
+  async redirects() {
+    return [{ source: "/employees", destination: "/directory", permanent: false }, { source: "/employees/:path*", destination: "/directory", permanent: false }];
+  },
   turbopack: {
     rules: {
       "*.css": {

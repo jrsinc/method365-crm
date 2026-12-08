@@ -17,7 +17,7 @@ const TITLES: [string, string][] = [
   ["/calendar", "Calendar"], ["/outlook", "Outlook"], ["/documents", "Documents"], ["/import", "Import"],
   ["/migration", "Migration"], ["/audit-logs", "Audit Logs"], ["/settings", "Settings"], ["/admin", "Settings"],
   ["/profile", "Settings"], ["/forms", "Web Forms"], ["/search", "Search"], ["/guide", "User Guide"],
-  ["/hrm", "HRM Home"], ["/employees", "Employees"], ["/departments", "Departments"], ["/leave-requests", "Leave"], ["/leave-policy", "Leave policy"],
+  ["/hrm", "HRM Home"], ["/departments", "Departments"], ["/leave-requests", "Leave"], ["/leave-policy", "Leave policy"],
   ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"], ["/check-in-locations", "Set check-in locations"], ["/projects", "Projects"],
   ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
   ["/timesheets", "Timesheet"], ["/payslips", "Payroll"], ["/hr-documents", "Documents"], ["/expenses", "Expenses"],
@@ -74,7 +74,7 @@ export function Topbar({
   const create = portal === "hrm" ? [
     ["Leave request", "/leave-requests/new"], ["Timesheet", "/timesheets/edit"], ["Expense claim", "/expenses/new"], ["Asset request", "/asset-requests/new"], ["Document", "/hr-documents"],
     ...(hrAdmin ? [["Attendance entry", "/attendance/new"]] : []),
-    ...(hrAdmin ? [["Employee", "/employees/new"], ["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"], ["Project", "/projects/new"]] : []),
+    ...(hrAdmin ? [["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"], ["Project", "/projects/new"]] : []),
   ] : [
     ["Lead", "/leads/new"], ["Account", "/accounts/new"], ["Contact", "/contacts/new"], ["Opportunity", "/opportunities/new"],
     ["Quote", "/quotes/new"], ["Case", "/cases/new"], ["Task", "/tasks/new"], ["Activity", "/activities/new"],
@@ -84,7 +84,7 @@ export function Topbar({
     <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-surface px-3 md:px-5">
       <form action="/search" className="relative w-full max-w-[300px]" onSubmit={(e) => { e.preventDefault(); const q = search.current?.value.trim(); if (q) router.push(`/search?q=${encodeURIComponent(q)}`); }}>
         <Icon name="search" size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-3" />
-        <input ref={search} name="q" type="search" placeholder={portal === "hrm" ? "Search employees, leave…" : "Search leads, opportunities…"} aria-label="Search"
+        <input ref={search} name="q" type="search" placeholder={portal === "hrm" ? "Search people, leave…" : "Search leads, opportunities…"} aria-label="Search"
           className="h-9 w-full rounded-md border border-line bg-surface-2 pl-8 pr-12 text-sm outline-none placeholder:text-ink-3 focus:border-accent focus:bg-surface focus:ring-2 focus:ring-accent/20" />
         <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1 text-[10px] text-ink-3 sm:block">Ctrl K</kbd>
       </form>

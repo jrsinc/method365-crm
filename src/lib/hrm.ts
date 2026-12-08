@@ -188,9 +188,8 @@ export type PersonStatus = {
 /** Everyone's status right now (active people, not the system account). */
 export function availability(day: string): PersonStatus[] {
   const people = all<{ id: string; name: string; avatar_color: string; title: string | null; department: string | null }>(
-    `SELECT u.id, u.name, u.avatar_color, COALESCE(e.job_title, u.job_title) title, COALESCE(d.name, u.department) department
-       FROM users u LEFT JOIN hr_employees e ON e.user_id = u.id AND e.deactivated_at IS NULL
-       LEFT JOIN hr_departments d ON d.id = e.department_id
+    `SELECT u.id, u.name, u.avatar_color, u.job_title title, u.department department
+       FROM users u
       WHERE u.active = 1 AND u.is_system = 0 ORDER BY u.name`);
   const leave = new Map(all<{ owner_id: string; leave_type: string; end_date: string }>(
     "SELECT owner_id, leave_type, end_date FROM hr_leave WHERE status = 'Approved' AND ? BETWEEN start_date AND end_date AND deactivated_at IS NULL", day)

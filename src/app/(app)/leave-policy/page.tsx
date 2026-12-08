@@ -30,7 +30,7 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
         <div className="rounded-lg border border-line bg-surface p-4"><p className="text-xs text-ink-3">Sick leave a year (company default)</p><p className="text-2xl font-semibold tabular-nums">{days(p.sickPerYear)}</p></div>
       </div>
       <p className="text-sm text-ink-2">
-        You: {days(mine.yearly)} paid days a year{mine.yearly !== p.paidPerYear ? " (set on your employee record)" : ""}
+        You: {days(mine.yearly)} paid days a year
         {mine.monthly ? `, ${days(mine.earned)} built up so far (${mine.months} full month${mine.months === 1 ? "" : "s"} since ${mine.from}).` : "."}
       </p>
 
@@ -55,7 +55,7 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
               <input type="checkbox" name="monthly" defaultChecked={p.monthly} className="mt-1" />
               <span>Paid leave builds up month by month. With {days(example)} a year, each full month adds {days(example / 12)} day{example / 12 === 1 ? "" : "s"}, counted from 1 January (or the joining date for people who joined this year). Untick to give the whole year&apos;s leave from 1 January.</span>
             </label>
-            <p className="text-xs text-ink-3">These are the company defaults. A different number on someone&apos;s employee record (Paid leave per year) still applies to that person; leave it blank there to use the default.</p>
+            <p className="text-xs text-ink-3">These numbers are the same for everyone. Only the joining date (on each user&apos;s HR details) changes when someone&apos;s paid leave starts building up.</p>
             <Button variant="primary" type="submit">Save policy</Button>
           </form>
         </Card>

@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
-import { requirePerm } from "@/lib/auth/dal";
+import { redirect } from "next/navigation";
+import { can, requireUser } from "@/lib/auth/dal";
+import { isHr } from "@/lib/hrm";
+import { HrDetailsCard } from "../hr-details";
 import { all, get } from "@/lib/db";
 import { resetPassword, signOutUser, unlockUser, updateUser } from "@/lib/actions/admin";
 import { ActionForm, ButtonAction } from "@/components/admin-forms";
@@ -14,7 +17,10 @@ export default async function EditUser({ params, searchParams }: { params: Promi
   const { id } = await params;
   const sp = await searchParams;
   const newRole = str(sp, "role"), msg = str(sp, "msg");
-  const me = await requirePerm("admin");
+  // Admins see everything; HR (without user admin) sees the HR details only.
+  const me = await requireUser();
+  const admin = can(me, "admin"), hr = isHr(me.role);
+  if (!admin && !hr) redirect("/forbidden");
   const u = get<{ id: string; name: string; email: string; role: string; active: number; two_factor: number; manager_id: string | null; job_title: string | null; department: string | null; locked_until: string | null; failed_attempts: number; last_login_at: string | null; created_at: string; is_system: number; org_hidden: number }>(
     "SELECT * FROM users WHERE id = ?", id);
   // The Method365 system account is masked from everyone but itself.
@@ -25,10 +31,14 @@ export default async function EditUser({ params, searchParams }: { params: Promi
   const locked = u.locked_until && u.locked_until > new Date().toISOString().slice(0, 19).replace("T", " ");
   return (
     <div className="max-w-5xl">
-      <PageHeader title={u.name} subtitle={u.email} crumbs={[{ href: "/admin/users", label: "Users" }]} />
+      <PageHeader title={u.name} subtitle={u.email} crumbs={admin ? [{ href: "/admin/users", label: "Users" }] : [{ href: "/directory", label: "Team directory" }]} />
       {msg && <div className="mb-4"><Notice tone="green">{msg}</Notice></div>}
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        <Card title="Profile & access"><ActionForm action={updateUser.bind(null, id)}><UserFields v={newRole ? { ...u, role: newRole } : u} canCreateRole={me.role === "SUPER_ADMIN"} roles={getRoles()} people={all<{ id: string; name: string }>("SELECT id, name FROM users WHERE active = 1 AND is_system = 0 ORDER BY name")} /></ActionForm></Card>
+      {!admin && <HrDetailsCard userId={id} name={u.name} />}
+      {admin && <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-5">
+          <Card title="Profile & access"><ActionForm action={updateUser.bind(null, id)}><UserFields v={newRole ? { ...u, role: newRole } : u} canCreateRole={me.role === "SUPER_ADMIN"} roles={getRoles()} people={all<{ id: string; name: string }>("SELECT id, name FROM users WHERE active = 1 AND is_system = 0 ORDER BY name")} departments={all<{ name: string }>("SELECT name FROM hr_departments WHERE deactivated_at IS NULL ORDER BY name").map((d) => d.name)} /></ActionForm></Card>
+          {hr && <HrDetailsCard userId={id} name={u.name} />}
+        </div>
         <div className="space-y-5">
           <Card title="Security">
             <div className="space-y-3 text-sm">
@@ -50,7 +60,7 @@ export default async function EditUser({ params, searchParams }: { params: Promi
             </ul>
           </Card>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

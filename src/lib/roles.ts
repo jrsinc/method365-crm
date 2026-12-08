@@ -44,7 +44,6 @@ export const MODULES: ModuleDef[] = [
   { key: "organogram", label: "Organogram", group: "Team", href: "/organogram" },
   { key: "change-reviews", label: "Edit reviews", group: "Team", href: "/change-reviews" },
   { key: "tickets", label: "Support tickets", group: "Team", href: "/tickets" },
-  { key: "employees", label: "Employees", group: "HRM", href: "/employees" },
   { key: "departments", label: "Departments", group: "HRM", href: "/departments" },
   { key: "leave-requests", label: "Leave", group: "HRM", href: "/leave-requests" },
   { key: "holidays", label: "Holidays", group: "HRM", href: "/holidays" },

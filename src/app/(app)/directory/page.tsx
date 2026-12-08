@@ -19,8 +19,8 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   const tab = str(sp, "tab") === "team" ? "team" : "all";
   const q = str(sp, "q").trim().toLowerCase();
   const people = all<{ id: string; name: string; email: string; avatar_color: string; title: string | null; department: string | null; manager: string | null }>(
-    `SELECT u.id, u.name, u.email, u.avatar_color, COALESCE(e.job_title, u.job_title) title, COALESCE(d.name, u.department) department, m.name manager
-       FROM users u LEFT JOIN hr_employees e ON e.user_id = u.id AND e.deactivated_at IS NULL LEFT JOIN hr_departments d ON d.id = e.department_id
+    `SELECT u.id, u.name, u.email, u.avatar_color, u.job_title title, u.department department, m.name manager
+       FROM users u
        LEFT JOIN users m ON m.id = u.manager_id AND m.is_system = 0
       WHERE u.active = 1 AND u.is_system = 0 ORDER BY u.name`);
   // Everyone who reports to me, directly or further down: the people whose check-in location I set.
@@ -37,7 +37,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
   const tabHref = (t: string) => `/directory?tab=${t}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   return (
     <div className="space-y-4">
-      <PageHeader title="Team directory" subtitle={`${shown.length} people`} crumbs={[{ href: "/hrm", label: "Home" }]} />
+      <PageHeader title="Team directory" subtitle={hr ? `${shown.length} people. Click a name to open their HR details.` : `${shown.length} people`} crumbs={[{ href: "/hrm", label: "Home" }]} />
       {str(sp, "ok") && <Notice tone="green">{str(sp, "ok")}</Notice>}
       {str(sp, "msg") && <Notice tone="red">{str(sp, "msg")}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
@@ -58,7 +58,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
             <tbody>
               {shown.map((p) => (
                 <tr key={p.id} className="border-b border-line last:border-0 hover:bg-surface-2">
-                  <td className="px-4 py-2"><span className="flex items-center gap-2"><Avatar name={p.name} color={p.avatar_color} size={26} /><span className="font-medium">{p.name}</span></span></td>
+                  <td className="px-4 py-2"><span className="flex items-center gap-2"><Avatar name={p.name} color={p.avatar_color} size={26} />{hr ? <Link href={`/admin/users/${p.id}`} className="font-medium text-accent hover:underline" title="Open HR details">{p.name}</Link> : <span className="font-medium">{p.name}</span>}</span></td>
                   <td className="px-4 py-2">{p.title ?? "—"}</td>
                   <td className="px-4 py-2">{p.department ?? "—"}</td>
                   <td className="px-4 py-2"><a href={`mailto:${p.email}`} className="text-accent hover:underline">{p.email}</a></td>

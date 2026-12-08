@@ -722,6 +722,14 @@ function migrate(db: DatabaseSync) {
     db.exec("UPDATE hr_employees SET sick_leave_days = NULL WHERE sick_leave_days = 10");
     db.prepare("INSERT INTO settings (key, value) VALUES ('migr.leave_company_default', '1')").run();
   }
+  // One person = one user: the Employees module is gone. Copy job title and department from the old employee
+  // records onto users still missing them, so the directory and organogram keep showing them.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.employee_to_user'").get()) {
+    db.exec(`UPDATE users SET
+      job_title = COALESCE(NULLIF(TRIM(job_title), ''), (SELECT e.job_title FROM hr_employees e WHERE e.user_id = users.id AND e.deactivated_at IS NULL AND TRIM(COALESCE(e.job_title, '')) <> '' ORDER BY e.created_at LIMIT 1)),
+      department = COALESCE(NULLIF(TRIM(department), ''), (SELECT d.name FROM hr_employees e JOIN hr_departments d ON d.id = e.department_id WHERE e.user_id = users.id AND e.deactivated_at IS NULL ORDER BY e.created_at LIMIT 1))`);
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migr.employee_to_user', '1')").run();
+  }
   // Storage / shipping temperature (Temp. requirement).
   if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");
   // Material ID: given automatically (MAT-00001…) and never repeated. Existing products get one in creation order.
