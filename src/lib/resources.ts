@@ -8,7 +8,6 @@ import {
   ATTENDANCE_STATUSES, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, HOLIDAY_TYPES, LEAVE_STATUSES, LEAVE_TYPES,
 } from "./config";
 import { MATERIAL_ID_TYPES } from "./goods";
-import { HRM } from "./hrm-config";
 
 export type FieldType =
   | "text" | "email" | "phone" | "url" | "textarea" | "number" | "money" | "percent"
@@ -676,8 +675,8 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "phone", label: "Phone", type: "phone" },
       { name: "date_of_birth", label: "Date of birth", type: "date" },
       { name: "location_id", label: "Check in only at", type: "ref", ref: "work-locations", help: "Leave empty to allow check-in at any work location." },
-      { name: "annual_leave_days", label: "Paid leave per year (days)", type: "number", default: HRM.defaultPaidLeave },
-      { name: "sick_leave_days", label: "Sick leave per year (days)", type: "number", default: 10 },
+      { name: "annual_leave_days", label: "Paid leave per year (days)", type: "number", help: "Leave blank to use the company default from the Leave policy." },
+      { name: "sick_leave_days", label: "Sick leave per year (days)", type: "number", help: "Leave blank to use the company default from the Leave policy." },
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },

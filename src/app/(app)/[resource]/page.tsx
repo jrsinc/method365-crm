@@ -18,6 +18,7 @@ import { CopyTableButton } from "@/components/copy-table";
 import { MODULE_META, chipCounts, moduleStats } from "@/lib/module-meta";
 import { LeavePolicyCard } from "@/components/hrm/leave-policy-card";
 import { money } from "@/lib/format";
+import { isHr } from "@/lib/hrm";
 
 export async function generateMetadata({ params }: { params: Promise<{ resource: string }> }) {
   const def = getResource((await params).resource);
@@ -113,6 +114,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         {def.key === "opportunities" && <LinkButton href="/pipeline">Board view</LinkButton>}
         {def.key === "activities" && <LinkButton href="/calendar">Calendar view</LinkButton>}
         {def.key === "holidays" && <LinkButton href="/holidays">Calendar view</LinkButton>}
+        {def.key === "work-locations" && isHr(user.role) && <LinkButton href="/check-in-locations" variant="primary">Set check-in locations</LinkButton>}
         {def.key === "catalogue" && <LinkButton href="/pricing/products">Sales &amp; supplier prices</LinkButton>}
         {def.key === "catalogue" && <LinkButton href="/hts-check">HTS code check</LinkButton>}
         {user.role === "SUPER_ADMIN" && (showDeactivated

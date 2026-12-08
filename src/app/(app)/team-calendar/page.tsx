@@ -8,16 +8,27 @@ import { Card, LinkButton, PageHeader, cx } from "@/components/ui";
 
 export const metadata = { title: "Team calendar" };
 
-const TYPE_TONE: Record<string, string> = {
-  "Paid leave": "bg-sky-100 text-sky-900 dark:bg-sky-900/50 dark:text-sky-200",
-  "Sick leave": "bg-rose-100 text-rose-900 dark:bg-rose-900/50 dark:text-rose-200",
-  "Casual leave": "bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200",
-  "Unpaid leave": "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200",
+/** Leave types get strong colours of their own; holidays use the same colours as the Holidays page. */
+const LEAVE_STYLE: Record<string, { chip: string; dot: string }> = {
+  "Paid leave": { chip: "bg-sky-500 text-white hover:bg-sky-600", dot: "bg-sky-500" },
+  "Sick leave": { chip: "bg-orange-500 text-white hover:bg-orange-600", dot: "bg-orange-500" },
+  "Casual leave": { chip: "bg-teal-500 text-white hover:bg-teal-600", dot: "bg-teal-500" },
+  "Unpaid leave": { chip: "bg-slate-500 text-white hover:bg-slate-600", dot: "bg-slate-500" },
 };
-const tone = (t: string) => TYPE_TONE[t] ?? "bg-violet-100 text-violet-900 dark:bg-violet-900/50 dark:text-violet-200";
+const leaveStyle = (t: string) => LEAVE_STYLE[t] ?? { chip: "bg-indigo-500 text-white hover:bg-indigo-600", dot: "bg-indigo-500" };
+const HOLIDAY_STYLE: Record<string, { cell: string; tag: string; dot: string }> = {
+  "Public holiday": { cell: "bg-rose-50 dark:bg-rose-950/40", tag: "bg-rose-500 text-white", dot: "bg-rose-500" },
+  "Company holiday": { cell: "bg-violet-50 dark:bg-violet-950/40", tag: "bg-violet-500 text-white", dot: "bg-violet-500" },
+  "Optional holiday": { cell: "bg-amber-50 dark:bg-amber-950/40", tag: "bg-amber-400 text-amber-950", dot: "bg-amber-400" },
+};
+const holidayStyle = (t: string | null) => HOLIDAY_STYLE[t ?? ""] ?? HOLIDAY_STYLE["Company holiday"];
+const WEEKEND = "bg-slate-100 dark:bg-slate-800/50";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Month banner colours, so each month looks different at a glance. */
+const MONTH_BG = ["from-sky-500 to-indigo-500", "from-pink-500 to-rose-500", "from-emerald-500 to-teal-500", "from-lime-500 to-emerald-500", "from-amber-400 to-orange-500", "from-yellow-400 to-amber-500",
+  "from-orange-500 to-red-500", "from-rose-500 to-fuchsia-500", "from-violet-500 to-purple-500", "from-orange-500 to-amber-600", "from-amber-600 to-rose-600", "from-indigo-500 to-sky-500"];
 
-/** A month of approved leave for the team (HR: everyone), colour-coded by type, with holidays. */
+/** A month of approved leave for the team (HR: everyone), colour-coded by type, with holidays and weekends shaded. */
 export default async function TeamCalendar({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const user = await requireUser();
@@ -33,35 +44,81 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
     `SELECT l.id, l.owner_id, u.name, l.leave_type, l.start_date, l.end_date, l.half_day FROM hr_leave l JOIN users u ON u.id = l.owner_id
       WHERE l.status = 'Approved' AND l.deactivated_at IS NULL AND l.start_date <= ? AND l.end_date >= ?
         ${all_ ? "" : `AND l.owner_id IN (${ids.map(() => "?").join(",")})`} ORDER BY u.name`, iso(last), iso(first), ...(all_ ? [] : ids));
-  const holidays = new Map(all<{ date: string; name: string }>("SELECT date, name FROM hr_holidays WHERE date BETWEEN ? AND ? AND deactivated_at IS NULL", iso(first), iso(last)).map((h) => [h.date, h.name]));
+  const holidays = new Map(all<{ date: string; name: string; type: string | null }>(
+    "SELECT date, name, type FROM hr_holidays WHERE date BETWEEN ? AND ? AND deactivated_at IS NULL ORDER BY date", iso(first), iso(last)).map((h) => [h.date, h]));
   // Weeks start on Monday.
   const lead = (first.getUTCDay() + 6) % 7;
   const cells: (string | null)[] = [...Array(lead).fill(null)];
   for (let d = 1; d <= last.getUTCDate(); d++) cells.push(iso(new Date(Date.UTC(y, mo - 1, d))));
   while (cells.length % 7) cells.push(null);
-  const types = [...new Set(leave.map((l) => l.leave_type))];
+  const isWeekend = (c: string) => { const w = new Date(`${c}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6; };
+  const onDay = (c: string) => leave.filter((l) => l.start_date <= c && l.end_date >= c);
+  const types = [...new Set([...Object.keys(LEAVE_STYLE), ...leave.map((l) => l.leave_type)])];
+  const days = cells.filter((c): c is string => !!c);
+  const working = days.filter((c) => !isWeekend(c) && !holidays.has(c)).length;
+  const offToday = day.startsWith(m) && !isWeekend(day) ? onDay(day) : [];
+  const people = new Set(leave.map((l) => l.owner_id)).size;
+  const thisMonth = m === day.slice(0, 7);
+
   return (
     <div className="space-y-4">
       <PageHeader title="Team calendar" subtitle={all_ ? "Approved leave for everyone." : "Approved leave for you, your team and your manager."} crumbs={[{ href: "/hrm", label: "Home" }]}
-        actions={<div className="flex items-center gap-2"><LinkButton href={`/team-calendar?m=${shift(-1)}`}>‹ Previous</LinkButton>
-          <span className="min-w-36 text-center font-semibold">{MONTHS[mo - 1]} {y}</span><LinkButton href={`/team-calendar?m=${shift(1)}`}>Next ›</LinkButton></div>} />
-      <div className="flex flex-wrap gap-2 text-xs">
-        {types.map((t) => <span key={t} className={cx("rounded px-2 py-0.5 font-medium", tone(t))}>{t}</span>)}
-        <span className="rounded border border-line px-2 py-0.5 text-ink-2">Holiday</span>
+        actions={<div className="flex items-center gap-2">
+          <LinkButton href={`/team-calendar?m=${shift(-1)}`}>‹ {MONTHS[(mo + 10) % 12].slice(0, 3)}</LinkButton>
+          {!thisMonth && <LinkButton href="/team-calendar">This month</LinkButton>}
+          <LinkButton href={`/team-calendar?m=${shift(1)}`}>{MONTHS[mo % 12].slice(0, 3)} ›</LinkButton>
+          <LinkButton href="/holidays">Holidays</LinkButton>
+        </div>} />
+
+      <div className={cx("rounded-xl bg-gradient-to-r p-4 text-white shadow-sm", MONTH_BG[mo - 1])}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm/5 opacity-90">{y}</p>
+            <h2 className="text-2xl font-bold">{MONTHS[mo - 1]}</h2>
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            {[["Working days", working], ["Holidays", holidays.size], ["People on leave", people], ["Leave entries", leave.length]].map(([k, v]) => (
+              <div key={k} className="rounded-lg bg-white/20 px-3 py-1.5 backdrop-blur-sm"><p className="text-lg/6 font-bold">{v}</p><p className="text-xs opacity-90">{k}</p></div>
+            ))}
+          </div>
+        </div>
+        {thisMonth && (
+          <p className="mt-3 text-sm">
+            <span className="font-semibold">Off today: </span>
+            {isWeekend(day) ? "It's the weekend." : holidays.has(day) ? `Holiday: ${holidays.get(day)!.name}.` : offToday.length ? offToday.map((l) => `${l.name}${l.half_day ? " (½)" : ""}`).join(", ") : "Everyone is in."}
+          </p>
+        )}
       </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-2">
+        {types.map((t) => <span key={t} className="inline-flex items-center gap-1.5"><span className={cx("size-3 rounded-sm", leaveStyle(t).dot)} />{t}</span>)}
+        {Object.keys(HOLIDAY_STYLE).map((t) => <span key={t} className="inline-flex items-center gap-1.5"><span className={cx("size-3 rounded-full", HOLIDAY_STYLE[t].dot)} />{t}</span>)}
+        <span className="inline-flex items-center gap-1.5"><span className={cx("size-3 rounded-sm border border-line", WEEKEND)} />Weekend</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm ring-2 ring-accent" />Today</span>
+      </div>
+
       <Card pad={false}>
         <div className="overflow-x-auto">
           <div className="grid min-w-[760px] grid-cols-7 text-sm">
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="border-b border-line px-2 py-1.5 text-xs font-medium text-ink-2">{d}</div>)}
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
+              <div key={d} className={cx("border-b border-line px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide", i >= 5 ? "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300" : "bg-surface-2 text-ink-2")}>{d}</div>
+            ))}
             {cells.map((c, i) => {
-              const weekend = i % 7 >= 5;
-              const on = c ? leave.filter((l) => l.start_date <= c && l.end_date >= c) : [];
+              if (!c) return <div key={i} className="min-h-28 border-b border-r border-line bg-surface-2/40" />;
+              const weekend = isWeekend(c);
+              const h = holidays.get(c);
+              const on = weekend || h ? [] : onDay(c);
+              const past = c < day;
               return (
-                <div key={i} className={cx("min-h-24 border-b border-r border-line p-1.5", (!c || weekend) && "bg-surface-2/60", c === day && "ring-2 ring-inset ring-accent")}>
-                  {c && <p className="text-xs font-medium text-ink-2">{Number(c.slice(8))}</p>}
-                  {c && holidays.has(c) && <p className="mt-0.5 truncate rounded border border-line px-1 text-[11px] text-ink-2">{holidays.get(c)}</p>}
-                  {!weekend && on.map((l) => (
-                    <Link key={l.id} href={`/leave-requests/${l.id}`} title={`${l.name}: ${l.leave_type}`} className={cx("mt-0.5 block truncate rounded px-1 text-[11px] font-medium", tone(l.leave_type))}>
+                <div key={i} className={cx("min-h-28 border-b border-r border-line p-1.5", weekend ? WEEKEND : h ? holidayStyle(h.type).cell : "", c === day && "ring-2 ring-inset ring-accent")}>
+                  <div className="flex items-center justify-between">
+                    <span className={cx("grid size-6 place-items-center rounded-full text-xs font-semibold", c === day ? "bg-accent text-white" : weekend ? "text-slate-500" : past ? "text-ink-3" : "text-ink")}>{Number(c.slice(8))}</span>
+                    {on.length > 0 && <span className="rounded-full bg-ink/10 px-1.5 text-[10px] font-semibold text-ink-2">{on.length} off</span>}
+                  </div>
+                  {h && <p title={h.name} className={cx("mt-1 truncate rounded px-1.5 py-0.5 text-[11px] font-semibold", holidayStyle(h.type).tag)}>{h.name}</p>}
+                  {on.map((l) => (
+                    <Link key={l.id} href={`/leave-requests/${l.id}`} title={`${l.name}: ${l.leave_type}${l.half_day ? " (half day)" : ""}`}
+                      className={cx("mt-1 block truncate rounded px-1.5 py-0.5 text-[11px] font-medium", leaveStyle(l.leave_type).chip, past && "opacity-60")}>
                       {l.name}{l.half_day ? " (½)" : ""}
                     </Link>
                   ))}

@@ -297,13 +297,40 @@ export async function addressAt(lat: number, lng: number): Promise<string | null
     const j = (await res.json()) as { display_name?: string; address?: Record<string, string> };
     const a = j.address;
     if (!a) return j.display_name ?? null;
-    const street = [a.house_number, a.road ?? a.pedestrian ?? a.footway].filter(Boolean).join(" ");
-    const area = a.suburb ?? a.neighbourhood ?? a.quarter;
+    // The building or business at the spot (when the map knows it), then house number and street.
+    const place = a.building ?? a.office ?? a.amenity ?? a.shop ?? a.commercial ?? a.industrial ?? a.house_name;
+    const street = [a.house_number, a.road ?? a.pedestrian ?? a.footway ?? a.residential].filter(Boolean).join(" ");
+    const area = a.suburb ?? a.neighbourhood ?? a.quarter ?? a.city_district;
     const city = a.city ?? a.town ?? a.village ?? a.hamlet ?? a.municipality ?? a.county;
     const region = [a.state, a.postcode].filter(Boolean).join(" ");
-    const parts = [street, area, city, region, a.country].filter((p, i, all) => p && all.indexOf(p) === i);
+    const parts = [place, street, area, city, region, a.country].filter((p, i, all) => p && all.indexOf(p) === i);
     return parts.length ? parts.join(", ") : j.display_name ?? null;
   } catch {
     return null;
+  }
+}
+
+export type Place = { label: string; lat: number; lng: number };
+const gq = globalThis as unknown as { __geoLast?: number };
+
+/** HR only: find places matching a typed address (OpenStreetMap), best match first. At most one lookup a second, as the service asks. */
+export async function findPlaces(query: string): Promise<{ places: Place[]; error?: string }> {
+  const user = await requireUser();
+  if (!isHr(user.role)) return { places: [], error: "Only HR can look up work locations." };
+  const q = String(query ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (q.length < 3) return { places: [], error: "Type more of the address." };
+  const wait = (gq.__geoLast ?? 0) + 1100 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  gq.__geoLast = Date.now();
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url, { headers: { "User-Agent": "method365-crm (work location lookup)", "Accept-Language": "en" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+    if (!res.ok) return { places: [], error: "The map service didn't answer. Try again in a moment." };
+    const rows = (await res.json()) as { display_name?: string; lat?: string; lon?: string }[];
+    const places = rows.map((r) => ({ label: String(r.display_name ?? ""), lat: Number(r.lat), lng: Number(r.lon) }))
+      .filter((p) => p.label && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+    return places.length ? { places } : { places, error: "No place found for that address. Try a shorter one, e.g. street, city, country." };
+  } catch {
+    return { places: [], error: "The map service didn't answer. Try again in a moment." };
   }
 }

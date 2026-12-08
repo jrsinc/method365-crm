@@ -18,7 +18,7 @@ const TITLES: [string, string][] = [
   ["/migration", "Migration"], ["/audit-logs", "Audit Logs"], ["/settings", "Settings"], ["/admin", "Settings"],
   ["/profile", "Settings"], ["/forms", "Web Forms"], ["/search", "Search"], ["/guide", "User Guide"],
   ["/hrm", "HRM Home"], ["/employees", "Employees"], ["/departments", "Departments"], ["/leave-requests", "Leave"], ["/leave-policy", "Leave policy"],
-  ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"], ["/projects", "Projects"],
+  ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"], ["/check-in-locations", "Set check-in locations"], ["/projects", "Projects"],
   ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
   ["/timesheets", "Timesheet"], ["/payslips", "Payroll"], ["/hr-documents", "Documents"], ["/expenses", "Expenses"],
   ["/assets", "Assets"], ["/asset-requests", "Asset requests"], ["/asset-tickets", "Asset tickets"], ["/audit-trail", "Audit trail"],
