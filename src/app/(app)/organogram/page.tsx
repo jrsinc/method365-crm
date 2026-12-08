@@ -5,6 +5,7 @@ import { dateTime, relative } from "@/lib/format";
 import { roleLabel } from "@/lib/roles";
 import { saveReportingLine } from "@/lib/actions/team";
 import { OrgPdfButton } from "./pdf-button";
+import { getBranding, getLogo } from "@/lib/branding";
 import { str, type SP } from "@/lib/page-helpers";
 import { Avatar, Badge, Button, Card, Input, Label, LinkButton, Notice, PageHeader, Select, cx } from "@/components/ui";
 
@@ -84,6 +85,7 @@ export default async function Organogram({ searchParams }: { searchParams: Promi
   const roots = shown.filter((p) => !p.manager_id || !shownIds.has(p.manager_id));
   const depts = [...new Set(visible.map((p) => p.department).filter(Boolean) as string[])].sort();
   const msg = str(sp, "msg");
+  const brand = getBranding();
   const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const chartHref = (extra: Record<string, string>) => {
     const q = new URLSearchParams({ ...(dept ? { dept } : {}), ...extra });
@@ -100,7 +102,9 @@ export default async function Organogram({ searchParams }: { searchParams: Promi
         title="Organogram"
         subtitle={`${visible.length} people · who reports to whom. A person's manager reviews their edits.`}
         actions={admin ? (editing ? <LinkButton href="/organogram">Done</LinkButton> : <>
-          <OrgPdfButton title={`Organogram · ${dept || "Everyone"} · ${today}`} fileName={`Organogram-${dept ? `${dept.replace(/[^w.-]+/g, "_")}-` : ""}${new Date().toISOString().slice(0, 10)}.pdf`} />
+          <OrgPdfButton title={`Organogram · ${dept || "Everyone"} · ${today}`} subtitle={dept ? `Department: ${dept}` : undefined}
+            company={{ name: brand.company_name, address: brand.company_address, hasLogo: !!getLogo() }} by={user.name}
+            fileName={`Organogram-${dept ? `${dept.replace(/[^\w.-]+/g, "_")}-` : ""}${new Date().toISOString().slice(0, 10)}.pdf`} />
           <LinkButton href="/organogram?edit=1" variant="primary">Edit reporting lines</LinkButton>
         </>) : null}
       />

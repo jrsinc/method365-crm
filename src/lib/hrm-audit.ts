@@ -84,7 +84,7 @@ const ACTIONS: Record<string, string> = {
   "file.view": "Opened a file", "file.view.denied": "File access refused", "document.upload": "Uploaded a document", "document.delete": "Removed a document",
   "timesheet.submit": "Submitted a timesheet", "timesheet.resubmit": "Resubmitted a timesheet", "timesheet.approved": "Approved a timesheet", "timesheet.rejected": "Rejected a timesheet",
   "leave.policy": "Changed the leave policy", "expense.submit": "Submitted an expense", "expense.approved": "Approved an expense", "expense.rejected": "Rejected an expense",
-  "expense.reimburse": "Marked an expense reimbursed", "expense.withdraw": "Withdrew an expense", "payslip.pdf": "Attached a payslip PDF",
+  "expense.reimburse": "Marked an expense reimbursed", "expense.payment_proof": "Added expense payment proof", "expense.received": "Confirmed an expense payment was received", "expense.not_received": "Said an expense payment wasn't received", "expense.withdraw": "Withdrew an expense", "payslip.pdf": "Attached a payslip PDF",
   "asset.create": "Added an asset", "asset.update": "Edited an asset", "asset.assign": "Assigned an asset", "asset.return": "Marked an asset returned",
   "asset.received": "Confirmed receiving an asset", "asset.mismatch": "Asset model mismatch",
   "asset_request.submit": "Requested an asset", "asset_request.approved": "Approved an asset request", "asset_request.rejected": "Rejected an asset request",

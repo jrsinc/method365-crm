@@ -730,6 +730,14 @@ function migrate(db: DatabaseSync) {
       department = COALESCE(NULLIF(TRIM(department), ''), (SELECT d.name FROM hr_employees e JOIN hr_departments d ON d.id = e.department_id WHERE e.user_id = users.id AND e.deactivated_at IS NULL ORDER BY e.created_at LIMIT 1))`);
     db.prepare("INSERT INTO settings (key, value) VALUES ('migr.employee_to_user', '1')").run();
   }
+  // Expenses: proof of payment when a claim is reimbursed, and the employee's acknowledgement that they got it.
+  {
+    const ec = cols("hr_expenses");
+    for (const [c, t] of [["payment_file_id", "TEXT REFERENCES hr_files(id) ON DELETE SET NULL"], ["payment_date", "TEXT"], ["payment_method", "TEXT"],
+      ["payment_reference", "TEXT"], ["received_at", "TEXT"], ["receipt_issue", "TEXT"], ["receipt_issue_at", "TEXT"]] as const) {
+      if (!ec.includes(c)) db.exec(`ALTER TABLE hr_expenses ADD COLUMN ${c} ${t}`);
+    }
+  }
   // Storage / shipping temperature (Temp. requirement).
   if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");
   // Material ID: given automatically (MAT-00001…) and never repeated. Existing products get one in creation order.

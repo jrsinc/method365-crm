@@ -53,25 +53,106 @@ export async function elementToPdfBase64(el: HTMLElement) {
  * Renders a wide element (e.g. the Organogram chart) onto a single landscape page with a title, shrinking it to
  * fit. The page grows past A4 only when shrinking would make the text too small to read.
  */
-export async function elementToSinglePagePdf(el: HTMLElement, title: string) {
+/** Letterhead for a one-page export: logo on the left, title in the middle, company name and address on the right. */
+export type PdfLetterhead = {
+  /** Company logo as a data: URL (PNG or JPEG), if there is one. */
+  logo?: string | null;
+  companyName?: string;
+  companyAddress?: string;
+  /** Big title in the middle, e.g. "Organogram". */
+  center: string;
+  /** Smaller line under the title, e.g. the department shown. */
+  subtitle?: string;
+  /** Footer text on the left, e.g. "Exported 8 Dec 2026, 4:56 PM by Pratik Shah". */
+  footer: string;
+};
+
+/** Loads an image URL as a data: URL with its size (for jsPDF). Null if it can't be loaded. */
+export async function imageForPdf(url: string): Promise<{ data: string; w: number; h: number } | null> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const bmp = await createImageBitmap(blob);
+    const c = document.createElement("canvas");
+    c.width = bmp.width; c.height = bmp.height;
+    c.getContext("2d")!.drawImage(bmp, 0, 0);
+    return { data: c.toDataURL("image/png"), w: bmp.width, h: bmp.height };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One page with the element as a picture. With a letterhead: logo left, title centre, company right, a rule below,
+ * and a footer line (e.g. the export time) at the bottom. Without one: a plain title line, as before.
+ */
+export async function elementToSinglePagePdf(el: HTMLElement, title: string, letterhead?: PdfLetterhead) {
   if (document.fonts?.ready) await document.fonts.ready;
   const canvas = await toCanvas(el, {
     pixelRatio: 2, backgroundColor: "#ffffff", skipFonts: true,
     width: el.scrollWidth, height: el.scrollHeight, style: { margin: "0" },
   });
+  const logo = letterhead?.logo ? await imageForPdf(letterhead.logo) : null;
   const pxToMm = 25.4 / 96 / 2; // pixelRatio 2, 96 px per inch
   const imgW = canvas.width * pxToMm, imgH = canvas.height * pxToMm;
-  const head = 14; // mm for the title line
+  const head = letterhead ? 26 : 14; // mm above the picture
+  const foot = letterhead ? 10 : 0; // mm below it
   // Never shrink below 45% (text stays readable); grow the page instead.
   const minScale = 0.45;
   let pageW = 297, pageH = 210;
-  const scale = Math.min(1, (pageW - MARGIN * 2) / imgW, (pageH - MARGIN * 2 - head) / imgH);
+  const scale = Math.min(1, (pageW - MARGIN * 2) / imgW, (pageH - MARGIN * 2 - head - foot) / imgH);
   const s = Math.max(scale, minScale);
-  if (s > scale) { pageW = Math.max(pageW, imgW * s + MARGIN * 2); pageH = Math.max(pageH, imgH * s + MARGIN * 2 + head); }
+  if (s > scale) { pageW = Math.max(pageW, imgW * s + MARGIN * 2); pageH = Math.max(pageH, imgH * s + MARGIN * 2 + head + foot); }
   const pdf = new jsPDF({ unit: "mm", format: [pageW, pageH], orientation: pageW >= pageH ? "landscape" : "portrait", compress: true });
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(14);
-  pdf.text(title, MARGIN, MARGIN + 5);
+  if (!letterhead) {
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.text(title, MARGIN, MARGIN + 5);
+  } else {
+    const top = MARGIN, band = 18; // header band height in mm
+    const third = (pageW - MARGIN * 2) / 3;
+    // Left: the logo, fitted into the left third of the band.
+    if (logo) {
+      const maxW = Math.min(third - 4, 60), maxH = band;
+      const k = Math.min(maxW / logo.w, maxH / logo.h);
+      pdf.addImage(logo.data, "PNG", MARGIN, top + (band - logo.h * k) / 2, logo.w * k, logo.h * k);
+    } else if (letterhead.companyName) {
+      pdf.setFont("helvetica", "bold"); pdf.setFontSize(13); pdf.setTextColor(30, 41, 59);
+      pdf.text(pdf.splitTextToSize(letterhead.companyName, third - 4).slice(0, 2), MARGIN, top + 8);
+    }
+    // Middle: the title.
+    pdf.setTextColor(15, 23, 42);
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(20);
+    pdf.text(letterhead.center, pageW / 2, top + (letterhead.subtitle ? 8 : 11), { align: "center" });
+    if (letterhead.subtitle) {
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.setTextColor(71, 85, 105);
+      pdf.text(letterhead.subtitle, pageW / 2, top + 14, { align: "center" });
+    }
+    // Right: company name and address.
+    const right = pageW - MARGIN;
+    let y = top + 4;
+    if (letterhead.companyName) {
+      pdf.setFont("helvetica", "bold"); pdf.setFontSize(11); pdf.setTextColor(15, 23, 42);
+      for (const line of pdf.splitTextToSize(letterhead.companyName, third - 4).slice(0, 2)) { pdf.text(line, right, y, { align: "right" }); y += 4.6; }
+    }
+    if (letterhead.companyAddress) {
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(71, 85, 105);
+      const lines = letterhead.companyAddress.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+        .flatMap((l) => pdf.splitTextToSize(l, third - 4) as string[]).slice(0, Math.max(1, Math.floor((top + band + 2 - y) / 3.6)));
+      for (const line of lines) { pdf.text(line, right, y, { align: "right" }); y += 3.6; }
+    }
+    // Rule under the header.
+    pdf.setDrawColor(203, 213, 225); pdf.setLineWidth(0.3);
+    pdf.line(MARGIN, top + band + 3, pageW - MARGIN, top + band + 3);
+    // Footer: rule, export time on the left, page on the right.
+    const fy = pageH - MARGIN + 2;
+    pdf.line(MARGIN, fy - 5, pageW - MARGIN, fy - 5);
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(71, 85, 105);
+    pdf.text(letterhead.footer, MARGIN, fy);
+    pdf.text("Page 1 of 1", pageW - MARGIN, fy, { align: "right" });
+    pdf.setTextColor(0, 0, 0);
+  }
   const w = imgW * s, h = imgH * s;
   pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", Math.max(MARGIN, (pageW - w) / 2), MARGIN + head, w, h);
   return pdf;

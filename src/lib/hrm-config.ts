@@ -30,6 +30,9 @@ export const BREAK_LABEL: Record<string, string> = { lunch: "Lunch break", short
 /** Expense claim statuses and their badge colours. */
 export const EXPENSE_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Submitted: "blue", Approved: "amber", Rejected: "red", Reimbursed: "green", Withdrawn: "gray" };
 
+/** How an expense was paid back (proof of payment). */
+export const PAYMENT_METHODS = ["Bank transfer", "UPI", "Cheque", "Cash", "Card", "Payroll", "Other"];
+
 /* ---------- assets ---------- */
 export const ASSET_CATEGORIES = ["Laptop", "Desktop", "Monitor", "Mobile", "Tablet", "Keyboard / mouse", "Headset", "Printer", "Furniture", "Vehicle", "SIM card", "ID card", "Other"];
 export const ASSET_CONDITIONS = ["New", "Good", "Fair", "Damaged"];

@@ -8,6 +8,7 @@ import { audit } from "../audit";
 import { all, get, newId, now, run, tx } from "../db";
 import { EXPENSE_CATEGORIES, HR_DOC_SELF, HR_DOC_TYPES } from "../config";
 import { alertManagers, hrNow, isHr } from "../hrm";
+import { PAYMENT_METHODS } from "../hrm-config";
 import { canDecide, readUpload, saveFile } from "../hr-files";
 import { notify } from "../notify";
 import { canEdit, getRecord, inMyTeam } from "../records";
@@ -228,16 +229,58 @@ export async function decideExpense(id: string, decision: "Approved" | "Rejected
   go(back, `Claim ${decision.toLowerCase()}.`, true);
 }
 
-/** Manager / HR: mark an approved claim as paid back. */
-export async function reimburseExpense(id: string) {
+/**
+ * Manager / HR: mark an approved claim as paid back, with proof of payment (screenshot or PDF of the transfer),
+ * the payment date, method and reference. Also adds proof to a claim reimbursed before proof was asked for.
+ * The employee is then asked to confirm they received the money.
+ */
+export async function reimburseExpense(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/expenses/${id}`;
-  const e = expense(id);
+  const e = get<ExpenseRow & { payment_file_id: string | null }>("SELECT id, number, owner_id, status, amount, currency, category, payment_file_id FROM hr_expenses WHERE id = ?", id);
   if (!e || !canDecide(user, e.owner_id)) go("/expenses", "Only their manager or HR can mark a claim as reimbursed.");
-  if (e!.status !== "Approved") go(back, "Only an approved claim can be marked as reimbursed.");
-  run("UPDATE hr_expenses SET status = 'Reimbursed', reimbursed_by = ?, reimbursed_at = ?, updated_at = datetime('now') WHERE id = ?", user.id, now(), id);
-  await audit(user, "expense.reimburse", "expense", id, { number: e!.number, amount: e!.amount, currency: e!.currency });
-  notify(e!.owner_id, `Your expense ${label(e!)} has been reimbursed`, back, { heading: "Expense reimbursed" });
+  const adding = e!.status === "Reimbursed" && !e!.payment_file_id;
+  if (e!.status !== "Approved" && !adding) go(back, "Only an approved claim can be marked as reimbursed.");
+  const date = s(fd, "payment_date", 10), method = s(fd, "payment_method", 40), ref = s(fd, "payment_reference", 120);
+  if (!isDate(date) || date > hrNow().day) go(back, "Enter the payment date (not in the future).");
+  if (!PAYMENT_METHODS.includes(method)) go(back, "Choose how it was paid.");
+  const { upload, error } = await readUpload(fd.get("payment_proof"));
+  if (error) go(back, error);
+  if (!upload) go(back, "Attach the payment confirmation (a screenshot or PDF of the transfer).");
+  if (!(await confirmEdit(user, fd.get("$confirm_password"), "expense", id))) go(back, "Not saved: that password isn't right.");
+  tx(() => {
+    const fileId = saveFile(e!.owner_id, "payment-proof", upload!, user.id);
+    if (adding) run("UPDATE hr_expenses SET payment_file_id = ?, payment_date = ?, payment_method = ?, payment_reference = ?, updated_at = datetime('now') WHERE id = ?", fileId, date, method, ref || null, id);
+    else run(`UPDATE hr_expenses SET status = 'Reimbursed', reimbursed_by = ?, reimbursed_at = ?, payment_file_id = ?, payment_date = ?, payment_method = ?, payment_reference = ?,
+      received_at = NULL, receipt_issue = NULL, receipt_issue_at = NULL, updated_at = datetime('now') WHERE id = ?`, user.id, now(), fileId, date, method, ref || null, id);
+  });
+  await audit(user, adding ? "expense.payment_proof" : "expense.reimburse", "expense", id, { number: e!.number, amount: e!.amount, currency: e!.currency, paid_on: date, method, reference: ref || null });
+  notify(e!.owner_id, `Your expense ${label(e!)} has been paid (${method}, ${date}). Please confirm you received it.`, back, { heading: "Expense reimbursed" });
   revalidatePath("/", "layout");
-  go(back, "Marked as reimbursed.", true);
+  go(back, adding ? "Payment proof added. The employee has been asked to confirm they received it." : "Marked as reimbursed. The employee has been asked to confirm they received it.", true);
+}
+
+/** The employee confirms they received the money, or says they haven't (with a note) so the payer can check. */
+export async function acknowledgeExpense(id: string, received: boolean, fd: FormData) {
+  const user = await requireUser();
+  const back = `/expenses/${id}`;
+  const e = get<ExpenseRow & { payment_file_id: string | null; received_at: string | null; reimbursed_by: string | null }>(
+    "SELECT id, number, owner_id, status, amount, currency, category, payment_file_id, received_at, reimbursed_by FROM hr_expenses WHERE id = ?", id);
+  if (!e || e.owner_id !== user.id) go("/expenses", "Only the person who made the claim can confirm the payment.");
+  if (e!.status !== "Reimbursed" || !e!.payment_file_id) go(back, "There's no payment to confirm yet.");
+  if (e!.received_at) go(back, "You've already confirmed this payment.", true);
+  if (received) {
+    run("UPDATE hr_expenses SET received_at = ?, receipt_issue = NULL, receipt_issue_at = NULL, updated_at = datetime('now') WHERE id = ?", now(), id);
+    await audit(user, "expense.received", "expense", id, { number: e!.number });
+    if (e!.reimbursed_by) notify(e!.reimbursed_by, `${user.name} confirmed they received the payment for ${label(e!)}`, back, { heading: "Payment received", email: false });
+    revalidatePath("/", "layout");
+    go(back, "Thanks. You've confirmed you received the payment.", true);
+  }
+  const note = s(fd, "note", 500);
+  if (!note) go(back, "Say what's wrong, e.g. the money hasn't arrived or the amount is different.");
+  run("UPDATE hr_expenses SET receipt_issue = ?, receipt_issue_at = ?, updated_at = datetime('now') WHERE id = ?", note, now(), id);
+  await audit(user, "expense.not_received", "expense", id, { number: e!.number, note });
+  if (e!.reimbursed_by) notify(e!.reimbursed_by, `${user.name} says they haven't received the payment for ${label(e!)}: ${note}`, back, { heading: "Payment not received" });
+  revalidatePath("/", "layout");
+  go(back, "Sent. The person who paid will check and get back to you.", true);
 }
