@@ -18,7 +18,7 @@ const TITLES: [string, string][] = [
   ["/migration", "Migration"], ["/audit-logs", "Audit Logs"], ["/settings", "Settings"], ["/admin", "Settings"],
   ["/profile", "Settings"], ["/forms", "Web Forms"], ["/search", "Search"], ["/guide", "User Guide"],
   ["/hrm", "HRM Home"], ["/employees", "Employees"], ["/departments", "Departments"], ["/leave-requests", "Leave"],
-  ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"],
+  ["/holidays", "Holidays"], ["/attendance", "Attendance"], ["/organogram", "Organogram"], ["/work-locations", "Locations"], ["/projects", "Projects"],
   ["/availability", "Who's available"], ["/team-calendar", "Team calendar"], ["/directory", "Team directory"], ["/my-details", "My details"], ["/face-id", "Face ID"],
   ["/timesheets", "Timesheet"], ["/payslips", "Payroll"], ["/hr-documents", "Documents"], ["/expenses", "Expenses"],
   ["/assets", "Assets"], ["/asset-requests", "Asset requests"], ["/asset-tickets", "Asset tickets"], ["/audit-trail", "Audit trail"],
@@ -74,7 +74,7 @@ export function Topbar({
   const create = portal === "hrm" ? [
     ["Leave request", "/leave-requests/new"], ["Timesheet", "/timesheets/edit"], ["Expense claim", "/expenses/new"], ["Asset request", "/asset-requests/new"], ["Document", "/hr-documents"],
     ...(hrAdmin ? [["Attendance entry", "/attendance/new"]] : []),
-    ...(hrAdmin ? [["Employee", "/employees/new"], ["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"]] : []),
+    ...(hrAdmin ? [["Employee", "/employees/new"], ["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"], ["Project", "/projects/new"]] : []),
   ] : [
     ["Lead", "/leads/new"], ["Account", "/accounts/new"], ["Contact", "/contacts/new"], ["Opportunity", "/opportunities/new"],
     ["Quote", "/quotes/new"], ["Case", "/cases/new"], ["Task", "/tasks/new"], ["Activity", "/activities/new"],

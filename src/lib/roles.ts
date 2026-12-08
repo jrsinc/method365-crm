@@ -50,6 +50,7 @@ export const MODULES: ModuleDef[] = [
   { key: "holidays", label: "Holidays", group: "HRM", href: "/holidays" },
   { key: "attendance", label: "Attendance", group: "HRM", href: "/attendance" },
   { key: "work-locations", label: "Work locations", group: "HRM", href: "/work-locations" },
+  { key: "projects", label: "Projects", group: "HRM", href: "/projects" },
   { key: "timesheets", label: "Timesheets", group: "HRM", href: "/timesheets" },
   { key: "payslips", label: "Payroll", group: "HRM", href: "/payslips" },
   { key: "hr-documents", label: "HR documents", group: "HRM", href: "/hr-documents" },

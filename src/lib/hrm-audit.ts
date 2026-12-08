@@ -13,7 +13,7 @@ const MODULE_SQL = `CASE
   WHEN a.entity IS NULL AND (a.action LIKE 'login%' OR a.action = 'logout' OR a.action LIKE 'password%' OR a.action LIKE '2fa%') THEN 'Sign-in'
   WHEN a.entity = 'attendance' THEN 'Attendance'
   WHEN a.entity IN ('leave-requests', 'holidays') THEN 'Leave'
-  WHEN a.entity = 'timesheet' THEN 'Timesheets'
+  WHEN a.entity IN ('timesheet', 'projects') THEN 'Timesheets'
   WHEN a.entity = 'payslips' THEN 'Payroll'
   WHEN a.entity IN ('expense', 'expenses') THEN 'Expenses'
   WHEN a.entity IN ('hr-document', 'hr-file') THEN 'Documents'

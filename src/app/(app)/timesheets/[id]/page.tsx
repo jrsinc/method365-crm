@@ -18,10 +18,13 @@ export default async function TimesheetPage({ params, searchParams }: { params: 
     `SELECT t.*, u.name, d.name decided FROM hr_timesheets t JOIN users u ON u.id = t.owner_id LEFT JOIN users d ON d.id = t.decided_by WHERE t.id = ?`, id);
   // The employee, people above them, and HR.
   if (!t || !(t.owner_id === user.id || isHr(user.role) || inMyTeam(user, t.owner_id))) notFound();
-  const rows = all<{ id: number; project: string; task: string | null; hours: number }>("SELECT id, project, task, hours FROM hr_timesheet_rows WHERE timesheet_id = ? ORDER BY id", id);
+  const rows = all<{ id: number; project: string; task: string | null; hours: number; receiving: number | null; outgoing: number | null }>(
+    `SELECT r.id, COALESCE(p.name, r.project) project, r.task, r.hours, r.receiving, r.outgoing
+       FROM hr_timesheet_rows r LEFT JOIN hr_projects p ON p.id = r.project_id WHERE r.timesheet_id = ? ORDER BY r.id`, id);
+  const total = (k: "receiving" | "outgoing") => rows.reduce((s, r) => s + (r[k] ?? 0), 0);
   const decide = t.status === "Submitted" && canDecide(user, t.owner_id);
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="max-w-5xl space-y-4">
       <PageHeader title={`${t.name}: ${t.date}`} subtitle={<Badge tone={t.status === "Approved" ? "green" : t.status === "Rejected" ? "red" : "blue"}>{t.status}</Badge>}
         crumbs={[{ href: "/hrm", label: "Home" }, { href: "/timesheets", label: "Timesheet" }]}
         actions={t.owner_id === user.id && t.status !== "Approved" ? <LinkButton href={`/timesheets/edit?date=${t.date}`}>Edit</LinkButton> : undefined} />
@@ -29,10 +32,17 @@ export default async function TimesheetPage({ params, searchParams }: { params: 
       {str(sp, "msg") && <Notice tone="red">{str(sp, "msg")}</Notice>}
       <Card pad={false}>
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-line text-left text-xs text-ink-2"><th className="px-4 py-2 font-medium">Project</th><th className="px-4 py-2 font-medium">Task</th><th className="px-4 py-2 text-right font-medium">Hours</th></tr></thead>
+          <thead><tr className="border-b border-line bg-surface-2 text-left text-xs text-ink-2"><th className="px-4 py-2 font-medium">Project</th><th className="px-4 py-2 font-medium">Task</th><th className="px-4 py-2 text-right font-medium">Hours</th><th className="px-4 py-2 text-right font-medium">No. of receiving</th><th className="px-4 py-2 text-right font-medium">No. of outgoing</th></tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.id} className="border-b border-line"><td className="px-4 py-2 font-medium">{r.project}</td><td className="px-4 py-2 text-ink-2">{r.task ?? "—"}</td><td className="px-4 py-2 text-right tabular-nums">{r.hours}</td></tr>)}
-            <tr><td colSpan={2} className="px-4 py-2 text-right font-medium">Total</td><td className="px-4 py-2 text-right font-semibold tabular-nums">{t.total_hours}</td></tr>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-b border-line">
+                <td className="px-4 py-2 font-medium">{r.project}</td><td className="px-4 py-2 text-ink-2">{r.task ?? "—"}</td>
+                <td className="px-4 py-2 text-right tabular-nums">{r.hours}</td>
+                <td className="px-4 py-2 text-right tabular-nums">{r.receiving ?? "—"}</td><td className="px-4 py-2 text-right tabular-nums">{r.outgoing ?? "—"}</td>
+              </tr>
+            ))}
+            <tr className="bg-surface-2"><td colSpan={2} className="px-4 py-2 text-right font-medium">Total</td><td className="px-4 py-2 text-right font-semibold tabular-nums">{t.total_hours}</td>
+              <td className="px-4 py-2 text-right font-semibold tabular-nums">{total("receiving")}</td><td className="px-4 py-2 text-right font-semibold tabular-nums">{total("outgoing")}</td></tr>
           </tbody>
         </table>
         {t.notes && <p className="whitespace-pre-line border-t border-line px-4 py-3 text-sm text-ink-2">{t.notes}</p>}

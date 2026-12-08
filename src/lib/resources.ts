@@ -46,7 +46,7 @@ export type ResourceKey =
   | "leads" | "contacts" | "accounts" | "opportunities" | "catalogue" | "quotes" | "tasks" | "activities" | "forms"
   | "cases" | "campaigns" | "approvals" | "sourcing" | "suppliers" | "documents"
   | "price-books" | "price-entries" | "supplier-prices" | "contracts" | "margin-floors" | "migration" | "tickets" | "sales-orders" | "purchase-orders"
-  | "employees" | "departments" | "leave-requests" | "holidays" | "attendance" | "work-locations" | "payslips";
+  | "employees" | "departments" | "leave-requests" | "holidays" | "attendance" | "work-locations" | "payslips" | "projects";
 
 /** Reference dropdowns that can create a missing record on the spot from just its name. */
 export const QUICK_ADD: ResourceKey[] = ["accounts", "suppliers", "contacts", "opportunities", "catalogue", "price-books"];
@@ -749,6 +749,19 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },
+  projects: {
+    key: "projects", table: "hr_projects", label: "Projects", singular: "Project", portal: "hrm",
+    ownerField: null, managePerm: "hr.manage",
+    titleSql: (a) => `${a}.name`,
+    searchable: ["name", "description"],
+    defaultSort: "name",
+    fields: [
+      { name: "name", label: "Project", type: "text", required: true, list: true },
+      { name: "project_owner_id", label: "Project owner", type: "user", list: true, filter: true, help: "Sees everyone's timesheet hours on this project and can export them." },
+      { name: "status", label: "Status", type: "select", options: ["Active", "Closed"], default: "Active", required: true, list: true, filter: true, help: "Closed projects can't be picked on new timesheets." },
+      { name: "description", label: "Description", type: "textarea", full: true, list: true },
+    ],
+  },
   "work-locations": {
     key: "work-locations", table: "hr_locations", label: "Work locations", singular: "Work location", portal: "hrm",
     ownerField: null, managePerm: "hr.manage",
@@ -784,7 +797,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
 };
 
 /** HRM portal record types. */
-export const HRM_KEYS: ResourceKey[] = ["employees", "departments", "leave-requests", "holidays", "attendance", "work-locations", "payslips"];
+export const HRM_KEYS: ResourceKey[] = ["employees", "departments", "leave-requests", "holidays", "attendance", "work-locations", "payslips", "projects"];
 
 export const RELATABLE: ResourceKey[] = ["leads", "contacts", "accounts", "opportunities", "quotes", "cases", "campaigns"];
 

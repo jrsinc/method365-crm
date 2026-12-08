@@ -5,7 +5,7 @@ import { requireUser } from "../auth/dal";
 import type { SessionUser } from "../auth/session";
 import { confirmEdit } from "../auth/reauth";
 import { audit } from "../audit";
-import { get, newId, now, run, tx } from "../db";
+import { all, get, newId, now, run, tx } from "../db";
 import { EXPENSE_CATEGORIES, HR_DOC_SELF, HR_DOC_TYPES } from "../config";
 import { alertManagers, hrNow, isHr } from "../hrm";
 import { canDecide, readUpload, saveFile } from "../hr-files";
@@ -22,7 +22,7 @@ const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Dat
 
 /* ================= timesheets ================= */
 
-export type TimesheetRow = { project: string; task: string; hours: number };
+export type TimesheetRow = { project_id: string; project: string; task: string; hours: number; receiving: number | null; outgoing: number | null };
 
 /** Submit (or resubmit) the day's timesheet. An approved timesheet is locked. */
 export async function saveTimesheet(fd: FormData) {
@@ -32,15 +32,28 @@ export async function saveTimesheet(fd: FormData) {
   const back = `/timesheets/edit?date=${encodeURIComponent(date)}`;
   if (!isDate(date)) go("/timesheets", "Pick a valid date.");
   if (date > hrNow().day) go(back, "You can't submit a timesheet for a future day.");
-  let rows: TimesheetRow[] = [];
-  try { rows = JSON.parse(String(fd.get("rows") ?? "[]")); } catch { /* empty */ }
-  rows = (Array.isArray(rows) ? rows : []).map((r) => ({ project: String(r.project ?? "").trim().slice(0, 120), task: String(r.task ?? "").trim().slice(0, 300), hours: Number(r.hours) }))
-    .filter((r) => r.project || r.task || r.hours);
-  if (!rows.length) go(back, "Add at least one row: project, task and hours.");
+  let raw: Record<string, unknown>[] = [];
+  try { raw = JSON.parse(String(fd.get("rows") ?? "[]")); } catch { /* empty */ }
+  const count = (v: unknown) => (v == null || v === "" ? null : Number(v));
+  const rows: TimesheetRow[] = (Array.isArray(raw) ? raw : []).map((r) => ({
+    project_id: String(r.project_id ?? "").slice(0, 64), project: "", task: String(r.task ?? "").trim().slice(0, 300), hours: Number(r.hours),
+    receiving: count(r.receiving), outgoing: count(r.outgoing),
+  })).filter((r) => r.project_id || r.task || r.hours || r.receiving || r.outgoing);
+  if (!rows.length) go(back, "Add at least one row: project and hours.");
+  // Projects already on this day's timesheet stay allowed even if closed since; new rows need an active project.
+  const prev = get<{ id: string }>("SELECT id FROM hr_timesheets WHERE owner_id = ? AND date = ?", user.id, date);
+  const kept = new Set(prev ? all<{ project_id: string }>("SELECT project_id FROM hr_timesheet_rows WHERE timesheet_id = ? AND project_id IS NOT NULL", prev.id).map((r) => r.project_id) : []);
   for (const [i, r] of rows.entries()) {
-    if (!r.project) go(back, `Row ${i + 1}: enter the project.`);
+    if (!r.project_id) go(back, `Row ${i + 1}: choose the project.`);
+    const p = get<{ name: string; status: string }>("SELECT name, status FROM hr_projects WHERE id = ? AND deactivated_at IS NULL", r.project_id);
+    if (!p || (p.status !== "Active" && !kept.has(r.project_id))) go(back, `Row ${i + 1}: that project is closed or no longer exists. Choose another.`);
+    r.project = p!.name;
     if (!Number.isFinite(r.hours) || r.hours <= 0 || r.hours > 24) go(back, `Row ${i + 1}: hours must be more than 0 and at most 24.`);
     r.hours = Math.round(r.hours * 100) / 100;
+    for (const k of ["receiving", "outgoing"] as const) {
+      const v = r[k];
+      if (v != null && (!Number.isInteger(v) || v < 0 || v > 100000)) go(back, `Row ${i + 1}: no. of ${k} must be a whole number, 0 or more.`);
+    }
   }
   const total = Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100;
   if (total > 24) go(back, `That's ${total} hours in one day. The most is 24.`);
@@ -55,7 +68,8 @@ export async function saveTimesheet(fd: FormData) {
     } else {
       run("INSERT INTO hr_timesheets (id, owner_id, date, notes, total_hours) VALUES (?, ?, ?, ?, ?)", id, user.id, date, notes, total);
     }
-    for (const r of rows) run("INSERT INTO hr_timesheet_rows (timesheet_id, project, task, hours) VALUES (?, ?, ?, ?)", id, r.project, r.task || null, r.hours);
+    for (const r of rows) run("INSERT INTO hr_timesheet_rows (timesheet_id, project_id, project, task, hours, receiving, outgoing) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      id, r.project_id, r.project, r.task || null, r.hours, r.receiving, r.outgoing);
   });
   await audit(user, existing ? "timesheet.resubmit" : "timesheet.submit", "timesheet", id, { date, hours: total, rows: rows.length });
   alertManagers(user.id, `${user.name} submitted a timesheet for ${date} (${total} h)`, `/timesheets/${id}`, "Timesheet to review", undefined, false);

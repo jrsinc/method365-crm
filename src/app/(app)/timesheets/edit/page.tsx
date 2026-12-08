@@ -17,9 +17,14 @@ export default async function EditTimesheet({ searchParams }: { searchParams: Pr
   const date = /^\d{4}-\d{2}-\d{2}$/.test(str(sp, "date")) ? str(sp, "date") : day;
   const t = get<{ id: string; status: string; notes: string | null; comment: string | null }>("SELECT id, status, notes, comment FROM hr_timesheets WHERE owner_id = ? AND date = ?", user.id, date);
   if (t?.status === "Approved") redirect(`/timesheets/${t.id}`);
-  const rows = t ? all<{ project: string; task: string | null; hours: number }>("SELECT project, task, hours FROM hr_timesheet_rows WHERE timesheet_id = ? ORDER BY id", t.id) : [];
+  const rows = t ? all<{ project_id: string | null; task: string | null; hours: number; receiving: number | null; outgoing: number | null }>(
+    "SELECT project_id, task, hours, receiving, outgoing FROM hr_timesheet_rows WHERE timesheet_id = ? ORDER BY id", t.id) : [];
+  // Active projects, plus any already on this timesheet (even if closed since).
+  const used = rows.map((r) => r.project_id).filter(Boolean) as string[];
+  const projects = all<{ id: string; name: string }>(
+    `SELECT id, name FROM hr_projects WHERE deactivated_at IS NULL AND (status = 'Active'${used.length ? ` OR id IN (${used.map(() => "?").join(",")})` : ""}) ORDER BY name`, ...used);
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="max-w-5xl space-y-4">
       <PageHeader title={`Timesheet for ${date}`} subtitle={t ? `Status: ${t.status}. Saving sends it for approval again.` : "Sent to your manager for approval."}
         crumbs={[{ href: "/hrm", label: "Home" }, { href: "/timesheets", label: "Timesheet" }]} />
       {str(sp, "msg") && <Notice tone="red">{str(sp, "msg")}</Notice>}
@@ -27,7 +32,7 @@ export default async function EditTimesheet({ searchParams }: { searchParams: Pr
       <Card>
         <form action={saveTimesheet} className="space-y-4">
           <div className="max-w-48"><Label htmlFor="date">Date</Label><Input id="date" name="date" type="date" max={day} defaultValue={date} required /></div>
-          <TimesheetRows initial={rows} />
+          <TimesheetRows initial={rows} projects={projects} />
           <div><Label htmlFor="notes">Notes</Label><Textarea id="notes" name="notes" rows={3} defaultValue={t?.notes ?? ""} /></div>
           <div className="flex gap-2"><Button variant="primary" type="submit">{t ? "Resubmit" : "Submit"}</Button><LinkButton href="/timesheets">Cancel</LinkButton></div>
         </form>

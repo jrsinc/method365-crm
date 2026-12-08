@@ -27,8 +27,8 @@ export default async function Timesheets({ searchParams }: { searchParams: Promi
   const missing = manager ? missingTimesheets(user, day, hr) : [];
   return (
     <div className="space-y-4">
-      <PageHeader title="Timesheet" subtitle="One timesheet a day: project, task and hours." crumbs={[{ href: "/hrm", label: "Home" }]}
-        actions={<LinkButton variant="primary" href={`/timesheets/edit?date=${day}`}>{today ? (today.status === "Approved" ? "View today's timesheet" : "Edit today's timesheet") : "Fill in today's timesheet"}</LinkButton>} />
+      <PageHeader title="Timesheet" subtitle="One timesheet a day: project, task, hours, receiving and outgoing." crumbs={[{ href: "/hrm", label: "Home" }]}
+        actions={<><LinkButton href="/timesheets/report">Weekly report</LinkButton><LinkButton variant="primary" href={`/timesheets/edit?date=${day}`}>{today ? (today.status === "Approved" ? "View today's timesheet" : "Edit today's timesheet") : "Fill in today's timesheet"}</LinkButton></>} />
       {str(sp, "ok") && <Notice tone="green">{str(sp, "ok")}</Notice>}
       {str(sp, "msg") && <Notice tone="red">{str(sp, "msg")}</Notice>}
       {manager && (

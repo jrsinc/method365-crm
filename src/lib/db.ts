@@ -515,6 +515,12 @@ CREATE TABLE IF NOT EXISTS hr_timesheets (
   created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (owner_id, date)
 );
+-- Projects people log time against; the project owner sees everyone's time on it.
+CREATE TABLE IF NOT EXISTS hr_projects (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, project_owner_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'Active', description TEXT, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS hr_timesheet_rows (
   id INTEGER PRIMARY KEY AUTOINCREMENT, timesheet_id TEXT NOT NULL REFERENCES hr_timesheets(id) ON DELETE CASCADE,
   project TEXT NOT NULL, task TEXT, hours REAL NOT NULL
@@ -627,6 +633,24 @@ function migrate(db: DatabaseSync) {
     ["away", "INTEGER NOT NULL DEFAULT 0"], ["away_count", "INTEGER NOT NULL DEFAULT 0"], ["last_ping_at", "TEXT"], ["tracking_lost", "INTEGER NOT NULL DEFAULT 0"]]) {
     if (!hac.includes(c)) db.exec(`ALTER TABLE hr_attendance ADD COLUMN ${c} ${t}`);
   }
+  // Timesheet lines: the project picked from Projects, and counts of receiving and outgoing done.
+  // Project names typed before the list existed become projects (no owner yet), so old lines still match.
+  const tsr = cols("hr_timesheet_rows");
+  if (!tsr.includes("project_id")) {
+    db.exec("ALTER TABLE hr_timesheet_rows ADD COLUMN project_id TEXT REFERENCES hr_projects(id) ON DELETE SET NULL");
+    db.exec("ALTER TABLE hr_timesheet_rows ADD COLUMN receiving INTEGER");
+    db.exec("ALTER TABLE hr_timesheet_rows ADD COLUMN outgoing INTEGER");
+    const names = db.prepare("SELECT DISTINCT TRIM(project) AS name FROM hr_timesheet_rows WHERE TRIM(project) <> ''").all() as { name: string }[];
+    const add = db.prepare("INSERT INTO hr_projects (id, name) VALUES (?, ?)");
+    const link = db.prepare("UPDATE hr_timesheet_rows SET project_id = ? WHERE TRIM(project) = ?");
+    for (const { name } of names) {
+      const known = db.prepare("SELECT id FROM hr_projects WHERE lower(name) = lower(?)").get(name) as { id: string } | undefined;
+      const id = known?.id ?? crypto.randomUUID();
+      if (!known) add.run(id, name);
+      link.run(id, name);
+    }
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_hr_tsr_project ON hr_timesheet_rows(project_id)");
   if (!cols("hr_leave").includes("half_day")) db.exec("ALTER TABLE hr_leave ADD COLUMN half_day INTEGER NOT NULL DEFAULT 0");
   if (!cols("hr_employees").includes("location_id")) db.exec("ALTER TABLE hr_employees ADD COLUMN location_id TEXT REFERENCES hr_locations(id) ON DELETE SET NULL");
   // Super Admins can deactivate a record (hidden from lists and pickers, kept, can be reactivated) or delete it
