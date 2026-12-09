@@ -13,7 +13,7 @@ type Emp = {
 /** HR details on the user page: everything the old Employees module held. One person = one user. */
 export function HrDetailsCard({ userId, name }: { userId: string; name: string }) {
   const e = get<Emp>("SELECT * FROM hr_employees WHERE user_id = ? AND deactivated_at IS NULL ORDER BY created_at LIMIT 1", userId) ?? ({} as Partial<Emp>);
-  const locations = all<{ id: string; name: string }>("SELECT id, name FROM hr_locations WHERE deactivated_at IS NULL ORDER BY name");
+  const locations = all<{ id: string; name: string; country: string | null }>("SELECT id, name, country FROM hr_locations WHERE deactivated_at IS NULL ORDER BY name");
   return (
     <Card title={<span>HR details{e.number ? <span className="ml-2 text-xs font-normal text-ink-3">Employee # {e.number}</span> : null}</span>}>
       <ActionForm action={saveHrDetails.bind(null, userId)} submitLabel="Save HR details" reason={`Enter your password to save ${name}'s HR details.`}>
@@ -29,11 +29,12 @@ export function HrDetailsCard({ userId, name }: { userId: string; name: string }
           <div><Label htmlFor="h_dob">Date of birth</Label><Input id="h_dob" name="date_of_birth" type="date" defaultValue={e.date_of_birth ?? ""} /></div>
           <div><Label htmlFor="h_ec">Emergency contact</Label><Input id="h_ec" name="emergency_contact" defaultValue={e.emergency_contact ?? ""} /></div>
           <div><Label htmlFor="h_ep">Emergency phone</Label><Input id="h_ep" name="emergency_phone" type="tel" defaultValue={e.emergency_phone ?? ""} /></div>
-          <div className="sm:col-span-2"><Label htmlFor="h_loc">Check in only at</Label>
+          <div className="sm:col-span-2"><Label htmlFor="h_loc">Work location</Label>
             <Select id="h_loc" name="location_id" defaultValue={e.location_id ?? ""}>
               <option value="">Any work location</option>
-              {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </Select></div>
+              {locations.map((l) => <option key={l.id} value={l.id}>{l.name}{l.country ? ` (${l.country})` : ""}</option>)}
+            </Select>
+            <p className="mt-1 text-xs text-ink-3">They check in here, and get this location&apos;s country&apos;s holidays (USA or India). With none, only holidays for all countries apply.</p></div>
           <div className="sm:col-span-2"><Label htmlFor="h_addr">Home address</Label><Textarea id="h_addr" name="address" rows={2} defaultValue={e.address ?? ""} /></div>
           <div className="sm:col-span-2"><Label htmlFor="h_notes">HR notes</Label><Textarea id="h_notes" name="notes" rows={2} defaultValue={e.notes ?? ""} /></div>
           <p className="text-xs text-ink-3 sm:col-span-2">Paid and sick leave are the same for everyone and come from the Leave policy.</p>

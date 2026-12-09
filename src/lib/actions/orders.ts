@@ -1,5 +1,6 @@
 "use server";
 
+import { companyDeliverTo } from "../privacy";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "../auth/dal";
@@ -27,7 +28,7 @@ export async function saveOrderLines(kind: OrderKind, orderId: string, items: Pa
 
 /**
  * "Create purchase order" on a sales order: a Draft PO to the chosen supplier for the ticked lines, priced at that
- * supplier's current price (else the Product Master supplier price), delivering to the sales order's ship-to address.
+ * supplier's current price (else the Product Master supplier price), delivering to our own address (never the customer's).
  */
 export async function createPurchaseOrder(salesOrderId: string, fd: FormData) {
   const user = await requireUser();
@@ -52,7 +53,7 @@ export async function createPurchaseOrder(salesOrderId: string, fd: FormData) {
   const r = insertRecord(RESOURCES["purchase-orders"], user, {
     supplier_id: supplier!.id, sales_order_id: salesOrderId, deal_id: (so!.deal_id as string) ?? null, status: "Draft",
     order_date: new Date().toISOString().slice(0, 10), currency: currency ?? ((so!.currency as string) || null),
-    incoterm: (so!.incoterm as string) ?? null, ship_to: (so!.ship_to as string) ?? null, owner_id: user.id,
+    incoterm: (so!.incoterm as string) ?? null, ship_to: companyDeliverTo(), owner_id: user.id,
   });
   if (!r.ok) back(`Couldn't create the purchase order: ${Object.values(r.errors ?? {})[0] ?? r.error ?? "unknown error"}`);
   const poId = (r as { id: string }).id;

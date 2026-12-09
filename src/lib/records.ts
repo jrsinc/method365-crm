@@ -13,6 +13,8 @@ import { countryName } from "./geo";
 import { DISCOUNT_GATED, discountBlockMessage, discountNeedsApproval } from "./discounts";
 import { days as leaveDays, paidAllowance } from "./leave-policy";
 import { notify } from "./notify";
+import { countryFromAddress, holidayDates, userCountry } from "./holidays";
+import { companyDeliverTo, customerDetailIn, supplierDetailIn } from "./privacy";
 
 export const PAGE_SIZE = 25;
 
@@ -436,10 +438,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const HHMM = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
 const minutes = (t: string) => { const m = HHMM.exec(t)!; return Number(m[1]) * 60 + Number(m[2]); };
 
-/** Weekdays from start to end (inclusive), not counting HRM holidays. */
-export function workingDays(start: string, end: string) {
+/** Weekdays from start to end (inclusive), not counting the holidays of the person's country (their work location). */
+export function workingDays(start: string, end: string, ownerId?: string | null) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return null;
-  const off = new Set(all<{ date: string }>("SELECT date FROM hr_holidays WHERE date BETWEEN ? AND ? AND deactivated_at IS NULL", start, end).map((h) => h.date));
+  const off = holidayDates(userCountry(ownerId), start, end);
   let n = 0;
   for (let d = new Date(`${start}T00:00:00Z`); d.toISOString().slice(0, 10) <= end && n < 400; d.setUTCDate(d.getUTCDate() + 1)) {
     const day = d.getUTCDay();
@@ -465,8 +467,8 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
     // Weekends and holidays don't count; a half day counts 0.5.
     const daysGiven = "days" in data;
     const halfChanged = !!before && "half_day" in data && Number(data.half_day) !== Number(before.half_day ?? 0);
-    if (halfDay) data.days = start === end && workingDays(start, end) ? 0.5 : 0;
-    else if ((!before && data.days == null) || (daysGiven && data.days == null) || halfChanged || (datesChanged && (daysGiven ? data.days : before!.days) === before!.days)) data.days = workingDays(start, end);
+    if (halfDay) data.days = start === end && workingDays(start, end, owner) ? 0.5 : 0;
+    else if ((!before && data.days == null) || (daysGiven && data.days == null) || halfChanged || (datesChanged && (daysGiven ? data.days : before!.days) === before!.days)) data.days = workingDays(start, end, owner);
     if (!errors.end_date && start && end && data.days === 0) errors.end_date = "These dates are all weekends or holidays, so no leave is needed.";
     if (!approver) {
       if ("decision_note" in data) data.decision_note = (before?.decision_note as string) ?? null;
@@ -522,7 +524,29 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
     data.net = Math.round((n("basic") + n("allowances") - n("deductions")) * 100) / 100;
     if (data.net < 0) errors.deductions = "Deductions are more than basic pay plus allowances.";
   }
+  // Keep customers and suppliers apart: a purchase order never carries customer details, and customer documents
+  // (quotes, sales orders) never carry supplier details.
+  if (def.key === "purchase-orders") {
+    // Deliver to us by default, and whenever the box is left empty.
+    if ((!before || "ship_to" in data) && !String(("ship_to" in data ? data.ship_to : before?.ship_to) ?? "").trim()) data.ship_to = companyDeliverTo();
+    const soId = String(data.sales_order_id ?? before?.sales_order_id ?? "") || null;
+    for (const k of ["ship_to", "notes"] as const) {
+      if (!(k in data)) continue;
+      const hit = customerDetailIn(String(data[k] ?? ""), soId);
+      if (hit) errors[k] = `This goes to the supplier, so it can't include ${hit}. ${k === "ship_to" ? "Deliver to our own address instead." : "Remove the customer's details."}`;
+    }
+  }
+  if (def.key === "quotes" || def.key === "sales-orders") {
+    for (const k of ["ship_from", "notes"] as const) {
+      if (!(k in data)) continue;
+      const hit = supplierDetailIn(String(data[k] ?? ""));
+      if (hit) errors[k] = `This goes to the customer, so it can't include ${hit}. ${k === "ship_from" ? "Use our own warehouse or leave it blank." : "Remove the supplier's details."}`;
+    }
+  }
   if (def.key === "work-locations") {
+    // The country decides whose holidays apply; worked out from the address when left blank.
+    if (("country" in data || "address" in data || !before) && !String(data.country ?? ("country" in data ? "" : before?.country ?? "")).trim())
+      data.country = countryFromAddress(String(data.address ?? before?.address ?? "")) ?? null;
     for (const [k, max] of [["latitude", 90], ["longitude", 180]] as const) {
       if (!(k in data) || data[k] == null) continue;
       const n = Number(String(data[k]).replace(/\s/g, ""));

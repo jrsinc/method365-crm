@@ -25,6 +25,7 @@ import { dateTime, fieldText, relative, FIELD_LABELS } from "@/lib/format";
 import { all, get } from "@/lib/db";
 import { baseCurrency } from "@/lib/settings";
 import { APP_NAME, DEAL_STAGES, QUOTE_STATUSES } from "@/lib/config";
+import { DEFAULT_COMPANY_NAME } from "@/lib/privacy";
 import { formOptions, TITLE_FIELDS } from "@/lib/page-helpers";
 import type { SessionUser } from "@/lib/auth/session";
 import type { Row } from "@/lib/db";
@@ -253,9 +254,7 @@ function CreatePurchaseOrderCard({ row, user }: { row: Row; user: SessionUser })
 function PurchaseOrderEmailCard({ row, user }: { row: Row; user: SessionUser }) {
   const id = row.id as string;
   const sup = row.supplier_id ? get<{ name: string; email: string | null; contact_name: string | null }>("SELECT name, email, contact_name FROM suppliers WHERE id = ?", row.supplier_id as string) : undefined;
-  const opp = row.deal_id ? get<{ number: string | null }>("SELECT number FROM deals WHERE id = ?", row.deal_id as string)?.number ?? null : null;
   const brand = getBranding();
-  const company = brand.company_name || APP_NAME;
   const number = String(row.number ?? "");
   const body = [
     `Dear ${sup?.contact_name?.split(/\s+/)[0] || "Sir/Madam"},`,
@@ -275,7 +274,7 @@ function PurchaseOrderEmailCard({ row, user }: { row: Row; user: SessionUser }) 
         quoteId={id}
         action={draftPurchaseOrderEmail.bind(null, id)}
         to={sup?.email || ""}
-        subject={`Purchase order ${number}${opp ? ` | ${opp}` : ""} from ${company}`}
+        subject={`Purchase order ${number} from ${brand.company_name || DEFAULT_COMPANY_NAME}`}
         body={body}
         tableHtml={purchaseOrderEmailTable(row)}
         canDraft={!!outlookConnection(user.id) && mailActionsEnabled(user.id)}

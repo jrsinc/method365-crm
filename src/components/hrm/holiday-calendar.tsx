@@ -2,11 +2,18 @@ import Link from "@/components/link";
 import type { SessionUser } from "@/lib/auth/session";
 import { all } from "@/lib/db";
 import { hrNow } from "@/lib/hrm";
+import { ALL_COUNTRIES, COUNTRIES, COUNTRY_CODE, appliesSql, userCountry } from "@/lib/holidays";
 import { str, type SP } from "@/lib/page-helpers";
 import { Icon } from "@/components/icons";
 import { LinkButton, Notice, cx } from "@/components/ui";
 
-type Holiday = { id: string; name: string; date: string; type: string | null; notes: string | null };
+type Holiday = { id: string; name: string; date: string; type: string | null; notes: string | null; country: string | null };
+
+/** A small country tag (US, IN) on holidays that are for one country only. */
+function CountryTag({ c }: { c: string | null }) {
+  if (!c || c === ALL_COUNTRIES) return null;
+  return <span title={`${c} holiday`} className="shrink-0 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">{COUNTRY_CODE[c] ?? c}</span>;
+}
 
 /** Colours by holiday type; weekends, today and the person's own approved leave have their own. */
 const TYPE_STYLE: Record<string, { cell: string; dot: string; badge: string }> = {
@@ -30,7 +37,21 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
   const { day: today } = hrNow();
   const thisYear = Number(today.slice(0, 4));
   const y = Math.min(thisYear + 5, Math.max(thisYear - 5, Number(str(sp, "year")) || thisYear));
-  const holidays = all<Holiday>("SELECT id, name, date, type, notes FROM hr_holidays WHERE deactivated_at IS NULL AND substr(date, 1, 4) = ? ORDER BY date, name", String(y));
+  // Holidays by country: you see your own country's (your work location) unless you pick another or "All".
+  const mine = userCountry(user.id);
+  const asked = str(sp, "country");
+  const view = asked === "All" || COUNTRIES.includes(asked) ? asked : mine ?? "All";
+  const where = view === "All" ? "" : ` AND ${appliesSql()}`;
+  const vp = view === "All" ? [] : [view];
+  const qs = (o: { year?: number; country?: string }) => {
+    const p = new URLSearchParams();
+    if (o.year) p.set("year", String(o.year));
+    const c = o.country ?? (asked ? view : "");
+    if (c) p.set("country", c);
+    const s = p.toString();
+    return `/holidays${s ? `?${s}` : ""}`;
+  };
+  const holidays = all<Holiday>(`SELECT id, name, date, type, notes, country FROM hr_holidays WHERE deactivated_at IS NULL AND substr(date, 1, 4) = ?${where} ORDER BY date, name`, String(y), ...vp);
   const byDate = new Map<string, Holiday[]>();
   for (const h of holidays) byDate.set(h.date, [...(byDate.get(h.date) ?? []), h]);
   // The person's own approved leave, so they can see it next to the holidays.
@@ -44,7 +65,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
   let weekends = 0, total = 0;
   for (let m = 0; m < 12; m++) for (let d = 1; d <= new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d++) { total++; const w = weekday(iso(y, m, d)); if (w === 0 || w === 6) weekends++; }
   const weekdayHolidays = new Set(holidays.filter((h) => ![0, 6].includes(weekday(h.date))).map((h) => h.date)).size;
-  const next = all<Holiday>("SELECT id, name, date, type, notes FROM hr_holidays WHERE deactivated_at IS NULL AND date >= ? ORDER BY date LIMIT 3", today);
+  const next = all<Holiday>(`SELECT id, name, date, type, notes, country FROM hr_holidays WHERE deactivated_at IS NULL AND date >= ?${where} ORDER BY date LIMIT 3`, today, ...vp);
   const countBy = (t: string) => holidays.filter((h) => (h.type ?? "Company holiday") === t).length;
   const msg = str(sp, "msg");
 
@@ -53,14 +74,24 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold">Holidays {y}</h1>
         <div className="flex items-center overflow-hidden rounded-md border border-line">
-          <Link href={`/holidays?year=${y - 1}`} className="px-2.5 py-1.5 text-sm hover:bg-surface-2" aria-label={`${y - 1}`}>‹ {y - 1}</Link>
-          <Link href="/holidays" className={cx("border-x border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2", y === thisYear && "bg-surface-2")}>This year</Link>
-          <Link href={`/holidays?year=${y + 1}`} className="px-2.5 py-1.5 text-sm hover:bg-surface-2" aria-label={`${y + 1}`}>{y + 1} ›</Link>
+          <Link href={qs({ year: y - 1 })} className="px-2.5 py-1.5 text-sm hover:bg-surface-2" aria-label={`${y - 1}`}>‹ {y - 1}</Link>
+          <Link href={qs({})} className={cx("border-x border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2", y === thisYear && "bg-surface-2")}>This year</Link>
+          <Link href={qs({ year: y + 1 })} className="px-2.5 py-1.5 text-sm hover:bg-surface-2" aria-label={`${y + 1}`}>{y + 1} ›</Link>
+        </div>
+        <div className="flex items-center overflow-hidden rounded-md border border-line" aria-label="Country">
+          {[...COUNTRIES, "All"].map((c, i) => (
+            <Link key={c} href={qs({ year: y === thisYear ? undefined : y, country: c })}
+              className={cx("px-3 py-1.5 text-sm hover:bg-surface-2", i > 0 && "border-l border-line", view === c && "bg-accent text-accent-ink hover:bg-accent")}>
+              {c === "All" ? "All countries" : c}{c === mine ? " (yours)" : ""}
+            </Link>
+          ))}
         </div>
         <LinkButton href="/holidays?view=table" variant="ghost">Table view</LinkButton>
         {canAdd && <LinkButton href="/holidays/new" variant="primary"><Icon name="plus" size={15} />Add holiday</LinkButton>}
       </div>
       {msg && <Notice tone="green">{msg}</Notice>}
+      {!mine && <Notice tone="amber">You don&apos;t have a work location yet, so only holidays for all countries apply to you. HR sets it in your HR details (Work location).</Notice>}
+      {view !== "All" && <p className="text-sm text-ink-2">Showing holidays for people at {view} work locations{view === mine ? " (yours)" : ""}, plus holidays for all countries.</p>}
 
       {/* Coming up and the year in numbers */}
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
@@ -78,7 +109,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                     </span>
                     <div className="min-w-0 flex-1">
                       <Link href={`/holidays/${h.id}`} className={cx("block truncate font-medium hover:underline", i === 0 && "text-base")}>{h.name}</Link>
-                      <p className="text-xs text-ink-2">{longDate(h.date)} · {h.type ?? "Holiday"}</p>
+                      <p className="flex items-center gap-1.5 text-xs text-ink-2">{longDate(h.date)} · {h.type ?? "Holiday"} <CountryTag c={h.country} /></p>
                     </div>
                     <span className={cx("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", n === 0 ? "bg-accent text-accent-ink" : "bg-surface-2 text-ink-2")}>{n === 0 ? "Today" : n === 1 ? "Tomorrow" : `in ${n} days`}</span>
                   </li>
@@ -136,13 +167,13 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                   const past = d < today;
                   const base = cx("flex aspect-square items-center justify-center rounded-md tabular-nums", isToday && "ring-2 ring-accent ring-offset-1 ring-offset-surface font-bold", past && !hs && "opacity-60");
                   if (hs) {
-                    const title = hs.map((h) => `${h.name} (${h.type ?? "Holiday"})`).join(", ");
+                    const title = hs.map((h) => `${h.name} (${h.type ?? "Holiday"}${h.country && h.country !== ALL_COUNTRIES ? `, ${h.country}` : ""})`).join(", ");
                     return <Link key={d} href={`/holidays/${hs[0].id}`} title={`${longDate(d)}: ${title}`} className={cx(base, styleOf(hs[0].type).cell, "font-semibold", past && "opacity-70")}>{i + 1}</Link>;
                   }
                   if (w === 0 || w === 6) return <span key={d} title={`${longDate(d)}: weekend`} className={cx(base, WEEKEND)}>{i + 1}</span>;
                   if (lv) return <span key={d} title={`${longDate(d)}: your ${lv.toLowerCase()}`} className={cx(base, LEAVE)}>{i + 1}</span>;
                   return canAdd
-                    ? <Link key={d} href={`/holidays/new?date=${d}`} title={`Add a holiday on ${longDate(d)}`} className={cx(base, "hover:bg-surface-2")}>{i + 1}</Link>
+                    ? <Link key={d} href={`/holidays/new?date=${d}${view !== "All" ? `&country=${encodeURIComponent(view)}` : ""}`} title={`Add a holiday on ${longDate(d)}`} className={cx(base, "hover:bg-surface-2")}>{i + 1}</Link>
                     : <span key={d} className={base}>{i + 1}</span>;
                 })}
               </div>
@@ -153,6 +184,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                       <span className={cx("h-2 w-2 shrink-0 rounded-full", styleOf(h.type).dot)} />
                       <span className="w-14 shrink-0 tabular-nums text-ink-2">{longDate(h.date).replace(/ \w+$/, "")}</span>
                       <Link href={`/holidays/${h.id}`} className="truncate hover:underline">{h.name}</Link>
+                      <CountryTag c={h.country} />
                     </li>
                   ))}
                 </ul>
@@ -174,6 +206,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                 <li key={h.id} className={cx("flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm", n < 0 && "opacity-60")}>
                   <span className="w-28 shrink-0 tabular-nums font-medium">{longDate(h.date)}</span>
                   <Link href={`/holidays/${h.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{h.name}</Link>
+                  <span className="w-28 shrink-0 text-xs text-ink-2">{h.country && h.country !== ALL_COUNTRIES ? h.country : "All countries"}</span>
                   {(wd === 0 || wd === 6) && <span className={cx("rounded px-1.5 py-0.5 text-xs", WEEKEND)}>On a weekend</span>}
                   <span className={cx("rounded px-1.5 py-0.5 text-xs font-medium", styleOf(h.type).badge)}>{h.type ?? "Holiday"}</span>
                   <span className="w-24 shrink-0 text-right text-xs text-ink-3">{n < 0 ? "Passed" : n === 0 ? "Today" : `in ${n} day${n === 1 ? "" : "s"}`}</span>

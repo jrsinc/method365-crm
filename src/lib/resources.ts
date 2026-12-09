@@ -8,6 +8,7 @@ import {
   ATTENDANCE_STATUSES, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, HOLIDAY_TYPES, LEAVE_STATUSES, LEAVE_TYPES,
 } from "./config";
 import { MATERIAL_ID_TYPES } from "./goods";
+import { COUNTRIES, HOLIDAY_COUNTRY_OPTIONS } from "./hrm-config";
 
 export type FieldType =
   | "text" | "email" | "phone" | "url" | "textarea" | "number" | "money" | "percent"
@@ -283,7 +284,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "incoterm", label: "Incoterm", type: "select", options: ["EXW", "FCA", "FOB", "CPT", "CIP", "DAP", "DDP"], help: "Who pays freight, customs and insurance." },
       owner,
       { name: "bill_to", label: "Bill to", type: "address", full: true },
-      { name: "ship_from", label: "Ship from", type: "textarea", full: true, help: "Optional. Where the goods ship from, e.g. your warehouse or the supplier. Leave blank if it doesn't apply." },
+      { name: "ship_from", label: "Ship from", type: "textarea", full: true, help: "Optional. Where the goods ship from, e.g. your warehouse. Never the supplier: customers must not see supplier details. Leave blank if it doesn't apply." },
       { name: "ship_to", label: "Ship to", type: "address", full: true },
       { name: "customer_note", label: "Note to customer", type: "textarea", full: true, default: "Lot numbers and expiry dates are indicative and confirmed at shipment.", help: "Printed under the total, e.g. shelf life or lot notes." },
       { name: "terms", label: "Disclaimers / terms", type: "textarea", full: true, help: "One per line. Printed on the PDF and listed under the table in the email.",
@@ -393,7 +394,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "erp_number", label: "ERP order #", type: "text", readOnly: true },
       owner,
       { name: "bill_to", label: "Bill to", type: "textarea", full: true },
-      { name: "ship_from", label: "Ship from", type: "textarea", full: true, help: "Optional. Where the goods ship from, e.g. your warehouse or the supplier. Leave blank if it doesn't apply." },
+      { name: "ship_from", label: "Ship from", type: "textarea", full: true, help: "Optional. Where the goods ship from, e.g. your warehouse. Never the supplier: customers must not see supplier details. Leave blank if it doesn't apply." },
       { name: "ship_to", label: "Ship to", type: "textarea", full: true },
       { name: "notes", label: "Notes", type: "textarea", full: true, help: "Printed on the sales order." },
     ],
@@ -421,7 +422,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "payment_terms", label: "Payment terms", type: "text" },
       { name: "incoterm", label: "Incoterm", type: "select", options: ["EXW", "FCA", "FOB", "CPT", "CIP", "DAP", "DDP"] },
       owner,
-      { name: "ship_to", label: "Deliver to", type: "textarea", full: true },
+      { name: "ship_to", label: "Deliver to", type: "textarea", full: true, help: "Our address (filled in for you). Never a customer's address: suppliers must not see customer details." },
       { name: "notes", label: "Notes to supplier", type: "textarea", full: true, help: "Printed on the purchase order." },
     ],
   },
@@ -722,6 +723,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "name", label: "Holiday", type: "text", required: true, list: true },
       { name: "date", label: "Date", type: "date", required: true, list: true },
       { name: "type", label: "Type", type: "select", options: HOLIDAY_TYPES, default: "Public holiday", list: true, filter: true },
+      { name: "country", label: "Country", type: "select", options: HOLIDAY_COUNTRY_OPTIONS, default: "All countries", required: true, list: true, filter: true, help: "Who gets this holiday: people whose work location is in this country. \"All countries\" is for everyone." },
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },
@@ -771,6 +773,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "latitude", label: "Latitude", type: "text", required: true, list: true, help: "e.g. 40.7128. Use \"Use my current location\" when you're there." },
       { name: "longitude", label: "Longitude", type: "text", required: true, list: true, help: "e.g. -74.0060" },
       { name: "address", label: "Address", type: "textarea", required: true, full: true, list: true },
+      { name: "country", label: "Country", type: "select", options: COUNTRIES, list: true, filter: true, help: "People at this location get this country's holidays. Left blank, it's worked out from the address." },
       { name: "notes", label: "Notes", type: "textarea", full: true },
     ],
   },

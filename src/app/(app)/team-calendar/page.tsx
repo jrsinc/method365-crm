@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { all } from "@/lib/db";
 import { hrNow, isHr, myTeamIds } from "@/lib/hrm";
 import { TEAM_SQL } from "@/lib/records";
+import { ALL_COUNTRIES, COUNTRY_CODE, appliesTo, userCountries, userCountry } from "@/lib/holidays";
 import { str, type SP } from "@/lib/page-helpers";
 import { Card, LinkButton, PageHeader, cx } from "@/components/ui";
 
@@ -44,15 +45,25 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
     `SELECT l.id, l.owner_id, u.name, l.leave_type, l.start_date, l.end_date, l.half_day FROM hr_leave l JOIN users u ON u.id = l.owner_id
       WHERE l.status = 'Approved' AND l.deactivated_at IS NULL AND l.start_date <= ? AND l.end_date >= ?
         ${all_ ? "" : `AND l.owner_id IN (${ids.map(() => "?").join(",")})`} ORDER BY u.name`, iso(last), iso(first), ...(all_ ? [] : ids));
-  const holidays = new Map(all<{ date: string; name: string; type: string | null }>(
-    "SELECT date, name, type FROM hr_holidays WHERE date BETWEEN ? AND ? AND deactivated_at IS NULL ORDER BY date", iso(first), iso(last)).map((h) => [h.date, h]));
+  // Holidays by country: each person gets their work location's country's holidays (plus all-country ones).
+  const mine = userCountry(user.id);
+  const countries = userCountries([...new Set(leave.map((l) => l.owner_id))]);
+  type Hol = { date: string; name: string; type: string | null; country: string | null };
+  const hols = new Map<string, Hol[]>();
+  for (const h of all<Hol>("SELECT date, name, type, country FROM hr_holidays WHERE date BETWEEN ? AND ? AND deactivated_at IS NULL ORDER BY date", iso(first), iso(last)))
+    hols.set(h.date, [...(hols.get(h.date) ?? []), h]);
+  /** The holiday on that day that applies to a country (null: only all-country ones). */
+  const holidayFor = (c: string, country: string | null) => hols.get(c)?.find((h) => appliesTo(h.country, country));
+  const holidays = new Map([...hols.keys()].flatMap((c) => { const h = holidayFor(c, mine); return h ? [[c, h] as const] : []; }));
+  const countryTag = (h: Hol) => h.country && h.country !== ALL_COUNTRIES ? ` (${COUNTRY_CODE[h.country] ?? h.country})` : "";
   // Weeks start on Monday.
   const lead = (first.getUTCDay() + 6) % 7;
   const cells: (string | null)[] = [...Array(lead).fill(null)];
   for (let d = 1; d <= last.getUTCDate(); d++) cells.push(iso(new Date(Date.UTC(y, mo - 1, d))));
   while (cells.length % 7) cells.push(null);
   const isWeekend = (c: string) => { const w = new Date(`${c}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6; };
-  const onDay = (c: string) => leave.filter((l) => l.start_date <= c && l.end_date >= c);
+  // Nobody is "on leave" on their own country's holiday.
+  const onDay = (c: string) => leave.filter((l) => l.start_date <= c && l.end_date >= c && !holidayFor(c, countries.get(l.owner_id) ?? null));
   const types = [...new Set([...Object.keys(LEAVE_STYLE), ...leave.map((l) => l.leave_type)])];
   const days = cells.filter((c): c is string => !!c);
   const working = days.filter((c) => !isWeekend(c) && !holidays.has(c)).length;
@@ -107,7 +118,8 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
               if (!c) return <div key={i} className="min-h-28 border-b border-r border-line bg-surface-2/40" />;
               const weekend = isWeekend(c);
               const h = holidays.get(c);
-              const on = weekend || h ? [] : onDay(c);
+              const all_h = hols.get(c) ?? [];
+              const on = weekend ? [] : onDay(c);
               const past = c < day;
               return (
                 <div key={i} className={cx("min-h-28 border-b border-r border-line p-1.5", weekend ? WEEKEND : h ? holidayStyle(h.type).cell : "", c === day && "ring-2 ring-inset ring-accent")}>
@@ -115,7 +127,11 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
                     <span className={cx("grid size-6 place-items-center rounded-full text-xs font-semibold", c === day ? "bg-accent text-white" : weekend ? "text-slate-500" : past ? "text-ink-3" : "text-ink")}>{Number(c.slice(8))}</span>
                     {on.length > 0 && <span className="rounded-full bg-ink/10 px-1.5 text-[10px] font-semibold text-ink-2">{on.length} off</span>}
                   </div>
-                  {h && <p title={h.name} className={cx("mt-1 truncate rounded px-1.5 py-0.5 text-[11px] font-semibold", holidayStyle(h.type).tag)}>{h.name}</p>}
+                  {all_h.map((x) => {
+                    const yours = appliesTo(x.country, mine);
+                    return <p key={x.name} title={`${x.name}${x.country && x.country !== ALL_COUNTRIES ? ` (${x.country} holiday)` : ""}`}
+                      className={cx("mt-1 truncate rounded px-1.5 py-0.5 text-[11px] font-semibold", yours ? holidayStyle(x.type).tag : "border border-dashed border-line text-ink-2")}>{x.name}{countryTag(x)}</p>;
+                  })}
                   {on.map((l) => (
                     <Link key={l.id} href={`/leave-requests/${l.id}`} title={`${l.name}: ${l.leave_type}${l.half_day ? " (half day)" : ""}`}
                       className={cx("mt-1 block truncate rounded px-1.5 py-0.5 text-[11px] font-medium", leaveStyle(l.leave_type).chip, past && "opacity-60")}>

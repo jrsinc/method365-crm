@@ -724,6 +724,28 @@ function migrate(db: DatabaseSync) {
   }
   // One person = one user: the Employees module is gone. Copy job title and department from the old employee
   // records onto users still missing them, so the directory and organogram keep showing them.
+  // Holidays by country: each holiday and each work location has a country.
+  if (!cols("hr_holidays").includes("country")) db.exec("ALTER TABLE hr_holidays ADD COLUMN country TEXT");
+  if (!cols("hr_locations").includes("country")) {
+    db.exec("ALTER TABLE hr_locations ADD COLUMN country TEXT");
+    db.exec(`UPDATE hr_locations SET country = 'India' WHERE lower(address) LIKE '%india%'`);
+    db.exec(`UPDATE hr_locations SET country = 'USA' WHERE country IS NULL AND (lower(address) LIKE '%united states%' OR lower(address) LIKE '%usa%'
+      OR address GLOB '*, [A-Z][A-Z] [0-9][0-9][0-9][0-9][0-9]*')`);
+  }
+  // 2027 USA holidays (once; skipped where a holiday for the USA or for all countries is already on that date).
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.holidays_usa_2027'").get()) {
+    const add = db.prepare(`INSERT INTO hr_holidays (id, name, date, type, country)
+      SELECT ?, ?, ?, ?, 'USA' WHERE NOT EXISTS (SELECT 1 FROM hr_holidays WHERE date = ? AND deactivated_at IS NULL
+        AND (country IS NULL OR country IN ('', 'All countries', 'USA')))`);
+    for (const [date, name, type] of [
+      ["2027-01-01", "New Year's Day", "Public holiday"], ["2027-05-31", "Memorial Day", "Public holiday"],
+      ["2027-07-05", "Independence Day (day off)", "Public holiday"], ["2027-09-06", "Labor Day", "Public holiday"],
+      ["2027-10-29", "Diwali", "Company holiday"], ["2027-11-25", "Thanksgiving Day", "Public holiday"],
+      ["2027-11-26", "Black Friday", "Company holiday"], ["2027-12-24", "Christmas Eve", "Company holiday"],
+      ["2027-12-25", "Christmas Day", "Public holiday"], ["2027-12-31", "New Year's Eve", "Company holiday"],
+    ]) add.run(crypto.randomUUID(), name, date, type, date);
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migr.holidays_usa_2027', '1')").run();
+  }
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.employee_to_user'").get()) {
     db.exec(`UPDATE users SET
       job_title = COALESCE(NULLIF(TRIM(job_title), ''), (SELECT e.job_title FROM hr_employees e WHERE e.user_id = users.id AND e.deactivated_at IS NULL AND TRIM(COALESCE(e.job_title, '')) <> '' ORDER BY e.created_at LIMIT 1)),
@@ -737,6 +759,14 @@ function migrate(db: DatabaseSync) {
       ["payment_reference", "TEXT"], ["received_at", "TEXT"], ["receipt_issue", "TEXT"], ["receipt_issue_at", "TEXT"]] as const) {
       if (!ec.includes(c)) db.exec(`ALTER TABLE hr_expenses ADD COLUMN ${c} ${t}`);
     }
+  }
+  // Purchase orders made from a sales order used to copy its ship-to address (the customer's). Clear those, so the
+  // purchase order delivers to our own address (filled in when printed and when the PO is next edited).
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.po_no_customer_address'").get()) {
+    db.exec(`UPDATE purchase_orders SET ship_to = NULL WHERE sales_order_id IS NOT NULL AND ship_to IS NOT NULL
+      AND ship_to IN (SELECT so.ship_to FROM sales_orders so WHERE so.id = purchase_orders.sales_order_id
+                      UNION SELECT so.bill_to FROM sales_orders so WHERE so.id = purchase_orders.sales_order_id)`);
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migr.po_no_customer_address', '1')").run();
   }
   // Storage / shipping temperature (Temp. requirement).
   if (!pc2.includes("temp_requirement")) db.exec("ALTER TABLE products ADD COLUMN temp_requirement TEXT");

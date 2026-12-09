@@ -9,6 +9,7 @@ import { materialLabel } from "@/lib/goods";
 import { baseCurrency } from "@/lib/settings";
 import { orderLines, type OrderKind } from "@/lib/orders";
 import { PrintButton } from "./quotes/[id]/print-button";
+import { DEFAULT_COMPANY_NAME, companyDeliverTo, customerDetailIn, supplierDetailIn } from "@/lib/privacy";
 
 /** The printable sales order or purchase order (same look as the quote PDF), with a Download PDF button. */
 export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string }) {
@@ -31,7 +32,13 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
   const supplier = !so && o.supplier_id ? get<{ name: string; contact_name: string | null; email: string | null; phone: string | null; state: string | null; zip: string | null; city: string | null; country: string | null }>(
     "SELECT name, contact_name, email, phone, city, state, zip, country FROM suppliers WHERE id = ?", o.supplier_id as string) : null;
   const quote = so && o.quote_id ? get<{ number: string | null }>("SELECT number FROM quotes WHERE id = ?", o.quote_id as string) : null;
-  const opp = o.deal_id ? get<{ number: string | null }>("SELECT number FROM deals WHERE id = ?", o.deal_id as string) : null;
+  // Purchase orders never show the opportunity (it belongs to the customer side).
+  const opp = so && o.deal_id ? get<{ number: string | null }>("SELECT number FROM deals WHERE id = ?", o.deal_id as string) : null;
+  // Suppliers never see customer details; customers never see supplier details.
+  const shipTo = so ? String(o.ship_to || "—") : (String(o.ship_to ?? "").trim() && !customerDetailIn(String(o.ship_to), o.sales_order_id as string | null) ? String(o.ship_to) : companyDeliverTo());
+  const shipFrom = so && o.ship_from && !supplierDetailIn(String(o.ship_from)) ? String(o.ship_from) : null;
+  const poNotes = !so && o.notes && customerDetailIn(String(o.notes), o.sales_order_id as string | null) ? null : o.notes;
+  const companyName = brand.company_name || (so ? "" : DEFAULT_COMPANY_NAME);
   const owner = o.owner_id ? get<{ name: string; job_title: string | null; email: string }>("SELECT name, job_title, email FROM users WHERE id = ?", o.owner_id as string) : null;
 
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
@@ -44,7 +51,6 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
   return (
     <main className="mx-auto max-w-4xl bg-white p-8 text-[#18181a] print:p-0">
       <div className="no-print mb-6 flex items-center justify-end gap-3">
-        <p className="mr-auto text-xs text-[#7b7a74]">The PDF is an image of the document, so its text can&apos;t be copied.</p>
         <PrintButton fileName={`${so ? "SalesOrder" : "PO"}-${number.replace(/[^\w.-]+/g, "_") || id}.pdf`} />
       </div>
       <p className="hidden text-center text-sm print:block">Use the Download PDF button to save or print this document.</p>
@@ -55,7 +61,7 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
             {!logo && ns.show && brand.company_name && <p className="font-semibold leading-tight" style={{ fontSize: ns.size, color: ns.color }}>{brand.company_name}</p>}
           </div>
           <div className="text-right text-xs leading-5 text-[#52514e]">
-            {brand.company_name && <p className="text-sm font-semibold text-[#18181a]">{brand.company_name}</p>}
+            {companyName && <p className="text-sm font-semibold text-[#18181a]">{companyName}</p>}
             {brand.company_address && <p className="whitespace-pre-wrap">{brand.company_address}</p>}
             <p>{[brand.company_phone, brand.company_email, brand.company_website].filter(Boolean).join(" · ")}</p>
             {brand.company_tax_id && <p>Tax ID: {brand.company_tax_id}</p>}
@@ -64,9 +70,9 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
         <div className="mt-4 h-1 rounded-full" style={{ background: accent }} />
 
         <div className="mt-5 flex items-end justify-between gap-4">
-          <h1 className="text-3xl font-bold tracking-tight">{so ? "Sales Order" : "Purchase Order"} <span className="text-lg font-normal text-[#7b7a74]">· {cur}</span></h1>
+          <h1 className="text-3xl font-bold tracking-tight">{so ? "Sales Order" : "Purchase Order"}</h1>
           <div className="text-right">
-            <p className="text-lg font-semibold">{number} <span className="ml-1 rounded-full bg-[#ececea] px-2.5 py-0.5 align-middle text-xs font-medium text-[#52514e]">{String(o.status ?? "")}</span></p>
+            <p className="text-lg font-semibold">{number}</p>
             <p className="text-xs text-[#7b7a74]">Date {date(o.order_date || o.created_at)}</p>
           </div>
         </div>
@@ -98,15 +104,15 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
           <Box title="Shipping">
             <Row k="Incoterm" v={String(o.incoterm || "—")} />
             {so && o.expected_ship_date ? <Row k="Expected ship date" v={date(o.expected_ship_date)} /> : null}
-            {o.ship_from ? (
+            {shipFrom ? (
               <div className="mt-1">
                 <p className="text-[#7b7a74]">Ship from</p>
-                <p className="whitespace-pre-wrap">{String(o.ship_from)}</p>
+                <p className="whitespace-pre-wrap">{shipFrom}</p>
               </div>
             ) : null}
             <div className="mt-1">
               <p className="text-[#7b7a74]">{so ? "Ship to" : "Deliver to"}</p>
-              <p className="whitespace-pre-wrap">{String(o.ship_to || "—")}</p>
+              <p className="whitespace-pre-wrap">{shipTo}</p>
             </div>
           </Box>
         </section>
@@ -142,8 +148,8 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
 
         <section className="mt-6 grid grid-cols-[1fr_300px] gap-4">
           <div className="rounded-xl border border-[#e3e2dd] p-4 text-xs text-[#52514e]">
-            {o.notes ? <p className="whitespace-pre-wrap">{String(o.notes)}</p> : null}
-            <p className={o.notes ? "mt-3" : ""}>{so ? "Prepared" : "Ordered"} by <span className="font-semibold text-[#18181a]">{owner?.name ?? user.name}</span>{owner?.job_title ? `, ${owner.job_title}` : ""}</p>
+            {poNotes ? <p className="whitespace-pre-wrap">{String(poNotes)}</p> : null}
+            <p className={poNotes ? "mt-3" : ""}>{so ? "Prepared" : "Ordered"} by <span className="font-semibold text-[#18181a]">{owner?.name ?? user.name}</span>{owner?.job_title ? `, ${owner.job_title}` : ""}</p>
             {owner?.email && <p>{owner.email}</p>}
             {!so && <p className="mt-2">Please quote PO number <span className="font-mono font-semibold text-[#18181a]">{number}</span> on your order confirmation, delivery note and invoice.</p>}
           </div>

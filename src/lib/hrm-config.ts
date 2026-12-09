@@ -46,3 +46,8 @@ export const TICKET_TYPES = ["Physical damage", "Not working", "Lost / stolen", 
 export const TICKET_SEVERITIES = ["Low", "Medium", "High"];
 export const TICKET_STATUS_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Open: "red", "In progress": "amber", Resolved: "green", Closed: "gray" };
 export const SEVERITY_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Low: "gray", Medium: "amber", High: "red" };
+
+/** Countries with their own holidays. Each work location has one; each holiday is for one, or for all countries. */
+export const COUNTRIES = ["USA", "India"];
+export const ALL_COUNTRIES = "All countries";
+export const HOLIDAY_COUNTRY_OPTIONS = [ALL_COUNTRIES, ...COUNTRIES];

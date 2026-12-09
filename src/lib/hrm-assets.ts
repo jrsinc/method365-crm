@@ -1,5 +1,6 @@
 import "server-only";
 import { all, get } from "./db";
+import { holidayDates, userCountry } from "./holidays";
 import type { SessionUser } from "./auth/session";
 import { hasReports, isHr } from "./hrm";
 import { inMyTeam, TEAM_SQL } from "./records";
@@ -32,8 +33,8 @@ export function workingDaysAhead(day: string, n: number, holidays: Set<string>) 
   return days;
 }
 
-export const holidaySet = (from: string) =>
-  new Set(all<{ date: string }>("SELECT date FROM hr_holidays WHERE date >= ? AND deactivated_at IS NULL", from).map((h) => h.date));
+/** Holiday dates from a day on, for a person's country (their work location). */
+export const holidaySet = (from: string, userId?: string | null) => holidayDates(userCountry(userId), from);
 
 /* ---------- lists ---------- */
 

@@ -194,7 +194,7 @@ export async function createAssetRequest(fd: FormData) {
   if (amount != null && !currencyOk(currency)) go(back, "Choose a currency.");
   const id = newId();
   const { day } = hrNow();
-  const days = workingDaysAhead(day, HRM.assetApprovalDays, holidaySet(day));
+  const days = workingDaysAhead(day, HRM.assetApprovalDays, holidaySet(day, user.id));
   let number: string | null = null;
   tx(() => {
     number = nextNumber("asset-requests");

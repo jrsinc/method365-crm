@@ -5,6 +5,7 @@ import { hrAdmin, TEAM_SQL } from "@/lib/records";
 import { moduleLevel } from "@/lib/roles";
 import { AVAILABILITY, availability, faceEnrolled, hasReports, hrNow, myLeave, myTeamIds, openAttendance, openBreak } from "@/lib/hrm";
 import { HRM } from "@/lib/hrm-config";
+import { appliesSql, userCountry } from "@/lib/holidays";
 import { missingTimesheets } from "@/lib/hrm-reports";
 import { LEAVE_STATUSES } from "@/lib/config";
 import { date, dateTime } from "@/lib/format";
@@ -88,7 +89,8 @@ export default async function HrmHome() {
   const alerts = manager ? all<{ id: number; title: string; href: string | null; created_at: string }>(
     `SELECT id, title, href, created_at FROM notifications WHERE user_id = ? AND (href LIKE '/attendance%' OR href LIKE '/leave-requests%' OR href LIKE '/asset%' OR href = '/hrm')
       ORDER BY id DESC LIMIT 8`, user.id) : [];
-  const holidays = all<{ id: string; name: string; date: string }>("SELECT id, name, date FROM hr_holidays WHERE date >= ? AND deactivated_at IS NULL ORDER BY date LIMIT 5", day);
+  // Upcoming holidays for this person's country (their work location).
+  const holidays = all<{ id: string; name: string; date: string }>(`SELECT id, name, date FROM hr_holidays WHERE date >= ? AND deactivated_at IS NULL AND ${appliesSql()} ORDER BY date LIMIT 5`, day, userCountry(user.id) ?? "");
 
   return (
     <div className="space-y-5">

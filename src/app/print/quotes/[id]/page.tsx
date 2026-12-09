@@ -11,6 +11,7 @@ import { getBranding, logoUrl, nameStyle } from "@/lib/branding";
 import { materialLabel } from "@/lib/goods";
 import { quoteDoc } from "@/lib/quote-lines";
 import { userFromTicket } from "@/lib/addin";
+import { supplierDetailIn } from "@/lib/privacy";
 
 export const metadata = { title: "Quote" };
 
@@ -48,7 +49,6 @@ export default async function PrintQuote({ params, searchParams }: { params: Pro
   return (
     <main className="mx-auto max-w-4xl bg-white p-8 text-[#18181a] print:p-0">
       <div className="no-print mb-6 flex items-center justify-end gap-3">
-        <p className="mr-auto text-xs text-[#7b7a74]">The PDF is an image of the quote, so its text can&apos;t be copied.</p>
         <PrintButton fileName={`Quote-${String(q.number ?? id).replace(/[^\w.-]+/g, "_")}.pdf`} />
       </div>
       {/* Printing from the browser would make a PDF with copyable text, so only the Download PDF version is allowed. */}
@@ -71,7 +71,7 @@ export default async function PrintQuote({ params, searchParams }: { params: Pro
         <div className="mt-5 flex items-end justify-between gap-4">
           <h1 className="text-3xl font-bold tracking-tight">Price Quote <span className="text-lg font-normal text-[#7b7a74]">· {cur}</span></h1>
           <div className="text-right">
-            <p className="text-lg font-semibold">{String(q.number ?? "")} <span className="ml-1 rounded-full bg-[#ececea] px-2.5 py-0.5 align-middle text-xs font-medium text-[#52514e]">{String(q.status ?? "")}</span></p>
+            <p className="text-lg font-semibold">{String(q.number ?? "")}</p>
             <p className="text-xs text-[#7b7a74]">Issued {date(q.created_at)}</p>
           </div>
         </div>
@@ -92,7 +92,8 @@ export default async function PrintQuote({ params, searchParams }: { params: Pro
           </Box>
           <Box title="Shipping">
             <Row k="Incoterm" v={String(q.incoterm || "—")} />
-            {q.ship_from ? (
+            {/* Customers never see supplier details: a "Ship from" naming a supplier is left off. */}
+            {q.ship_from && !supplierDetailIn(String(q.ship_from)) ? (
               <div className="mt-1">
                 <p className="text-[#7b7a74]">Ship from</p>
                 <p className="whitespace-pre-wrap">{String(q.ship_from)}</p>
