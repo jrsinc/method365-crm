@@ -9,6 +9,7 @@ import { materialLabel } from "@/lib/goods";
 import { baseCurrency } from "@/lib/settings";
 import { orderLines, type OrderKind } from "@/lib/orders";
 import { PrintButton } from "./quotes/[id]/print-button";
+import { getPolicy, parsePolicy } from "@/lib/order-policies";
 import { DEFAULT_COMPANY_NAME, companyDeliverTo, customerDetailIn, supplierDetailIn } from "@/lib/privacy";
 
 /** The printable sales order or purchase order (same look as the quote PDF), with a Download PDF button. */
@@ -40,6 +41,11 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
   const poNotes = !so && o.notes && customerDetailIn(String(o.notes), o.sales_order_id as string | null) ? null : o.notes;
   const companyName = brand.company_name || (so ? "" : DEFAULT_COMPANY_NAME);
   const owner = o.owner_id ? get<{ name: string; job_title: string | null; email: string }>("SELECT name, job_title, email FROM users WHERE id = ?", o.owner_id as string) : null;
+
+  const policy = parsePolicy(getPolicy(so ? "sales_order" : "purchase_order"));
+  const policyTitle = policy.find((b) => b.type === "title");
+  const policyTerms = policy.flatMap((b) => (b.type === "term" ? [b] : []));
+  const policyLines = policy.flatMap((b) => (b.type === "line" || (b.type === "title" && b !== policyTitle) ? [b.text] : []));
 
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
   const discountPct = so ? Number(o.discount_pct) || 0 : 0, taxPct = so ? Number(o.tax_pct) || 0 : 0;
@@ -169,6 +175,35 @@ export async function OrderDocument({ kind, id }: { kind: OrderKind; id: string 
             {so ? "Sales order" : "Purchase order"} {number}
           </p>
         </footer>
+
+        {policy.length > 0 && (
+          <>
+            {/* On screen only: shows where the PDF starts a new page. */}
+            <div data-pdf-skip className="-mx-3 my-8 border-t-2 border-dashed border-[#c9c8c2] pt-1 text-center text-[11px] text-[#9a9993]">Next page</div>
+            <section data-pdf-page-break className="pt-1 text-[11.5px] leading-[1.45] text-[#2c2c2a]">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  {policyTitle && <h2 className="text-lg font-bold leading-snug text-[#18181a]">{policyTitle.text}</h2>}
+                </div>
+                <p className="shrink-0 text-right text-[11px] text-[#7b7a74]">{so ? "Sales order" : "Purchase order"} {number}</p>
+              </div>
+              <div className="mt-2 h-0.5 rounded-full" style={{ background: accent }} />
+              <ol className="mt-3 space-y-1.5">
+                {policyTerms.map((b, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="w-5 shrink-0 text-right font-semibold tabular-nums">{b.num}.</span>
+                    <p className="text-justify">{b.head && <span className="font-semibold text-[#18181a]">{b.head} </span>}{b.body}</p>
+                  </li>
+                ))}
+              </ol>
+              {policyLines.length > 0 && (
+                <div className="mt-4 border-t border-[#e3e2dd] pt-2 text-center text-[11px] text-[#52514e]">
+                  {policyLines.map((t, i) => <p key={i}>{t}</p>)}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </main>
   );

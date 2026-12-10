@@ -9,7 +9,8 @@ import { getRoles, roleHas } from "@/lib/roles";
 import { get, run } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { str, type SP } from "@/lib/page-helpers";
-import { Button, Card, Input, Label, Notice, Select, cx } from "@/components/ui";
+import { Button, Card, Input, Label, Notice, Select, Textarea, cx } from "@/components/ui";
+import { POLICY_LABEL, getPolicy, isDefaultPolicy, resetPolicy, savePolicy, type PolicyKind } from "@/lib/order-policies";
 import Profile from "../profile/page";
 import Users from "../admin/users/page";
 import Security from "../admin/security/page";
@@ -50,6 +51,19 @@ async function saveConfig(fd: FormData) {
   const d = Number(fd.get("discount_approval_limit"));
   if (fd.has("discount_approval_limit") && Number.isFinite(d) && d >= 0 && d <= 100) run("INSERT INTO settings (key, value) VALUES ('discount_approval_limit', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", String(d));
   await audit(user, "update", "settings", "approval_threshold", { value: t, discount_limit: d });
+  revalidatePath("/settings");
+}
+
+async function savePolicyAction(fd: FormData) {
+  "use server";
+  const user = await requireUser();
+  if (user.role !== "SUPER_ADMIN") return;
+  const kind = String(fd.get("kind")) as PolicyKind;
+  if (!(kind in POLICY_LABEL)) return;
+  if (!(await confirmEdit(user, fd.get("$confirm_password"), "settings", `policy.${kind}`))) return;
+  if (fd.get("intent") === "reset") resetPolicy(kind);
+  else savePolicy(kind, String(fd.get("text") ?? ""));
+  await audit(user, fd.get("intent") === "reset" ? "reset" : "update", "settings", `policy.${kind}`, {});
   revalidatePath("/settings");
 }
 
@@ -155,6 +169,25 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Button type="submit" variant="primary">Save</Button>
             </form>
           </Card>
+          {user.role === "SUPER_ADMIN" && (["sales_order", "purchase_order"] as PolicyKind[]).map((k) => (
+            <Card key={k} title={POLICY_LABEL[k]}>
+              <form action={savePolicyAction} data-confirm-password={`Enter your password to change the ${POLICY_LABEL[k]}.`} className="space-y-3">
+                <input type="hidden" name="kind" value={k} />
+                <p className="text-xs text-ink-3">
+                  Printed on its own page after every {k === "sales_order" ? "sales order" : "purchase order"}.
+                  Start the heading with <code>#</code>, number each term (<code>1. Heading. Text…</code>, the words before the first full stop print in bold), one per line.
+                  Leave it empty to print no policy page. {isDefaultPolicy(k) ? "This is the default policy." : "This policy has been changed from the default."}
+                </p>
+                <Label htmlFor={`policy_${k}`}>{POLICY_LABEL[k]} text</Label>
+                <Textarea id={`policy_${k}`} name="text" rows={14} defaultValue={getPolicy(k)} className="font-mono text-xs" />
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" name="intent" value="save" variant="primary">Save {POLICY_LABEL[k]}</Button>
+                  {!isDefaultPolicy(k) && <Button type="submit" name="intent" value="reset">Reset to default</Button>}
+                  <Link href={`/${k === "sales_order" ? "sales-orders" : "purchase-orders"}`} className="self-center text-sm text-accent hover:underline">Open an order to see it printed →</Link>
+                </div>
+              </form>
+            </Card>
+          ))}
           <Security />
           <Numbering />
           <Currencies searchParams={Promise.resolve(sp)} back={`/settings${tab ? `?tab=${tab}` : ""}`} />

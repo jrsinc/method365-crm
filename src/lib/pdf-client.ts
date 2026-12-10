@@ -13,7 +13,14 @@ const MARGIN = 10; // mm
 export async function elementToPdf(el: HTMLElement) {
   if (document.fonts?.ready) await document.fonts.ready;
   // Web fonts are left out (they come from another site and can't be read); the page's fallback font is used.
-  const canvas = await toCanvas(el, { pixelRatio: 2, backgroundColor: "#ffffff", skipFonts: true });
+  // Elements marked data-pdf-skip (on-screen hints) are left out; data-pdf-page-break starts a new page.
+  const skip = (n: HTMLElement) => !(n instanceof HTMLElement && n.dataset && "pdfSkip" in n.dataset);
+  const breaksCss = [...el.querySelectorAll<HTMLElement>("[data-pdf-page-break]")].map((b) => {
+    let top = 0;
+    for (const s of el.querySelectorAll<HTMLElement>("[data-pdf-skip]")) if (s.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) top += s.getBoundingClientRect().height + parseFloat(getComputedStyle(s).marginTop) + parseFloat(getComputedStyle(s).marginBottom);
+    return b.getBoundingClientRect().top - el.getBoundingClientRect().top - top;
+  });
+  const canvas = await toCanvas(el, { pixelRatio: 2, backgroundColor: "#ffffff", skipFonts: true, filter: skip as (n: HTMLElement) => boolean });
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const contentW = A4.w - MARGIN * 2, contentH = A4.h - MARGIN * 2;
   const pxPerMm = canvas.width / contentW;
@@ -25,10 +32,14 @@ export async function elementToPdf(el: HTMLElement) {
     for (let i = 0; i < row.length; i += 16) if (row[i] < 245 || row[i + 1] < 245 || row[i + 2] < 245) return false;
     return true;
   };
+  const scale = canvas.width / el.getBoundingClientRect().width;
+  const breaks = breaksCss.map((t) => Math.round(t * scale)).filter((b) => b > 0 && b < canvas.height).sort((a, b) => a - b);
   let y = 0, page = 0;
   while (y < canvas.height) {
     let h = Math.min(pagePx, canvas.height - y);
-    if (y + h < canvas.height) {
+    const forced = breaks.find((b) => b > y && b <= y + h);
+    if (forced !== undefined) h = forced - y;
+    else if (y + h < canvas.height) {
       for (let back = 0; back < pagePx * 0.25; back += 2) if (blankRow(y + h - back)) { h -= back; break; }
     }
     const slice = document.createElement("canvas");
