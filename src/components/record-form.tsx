@@ -385,7 +385,12 @@ export function RecordForm({
   return (
     <form action={formAction} className="space-y-4" noValidate>
       {Object.entries(hidden).map(([k, val]) => <input key={k} type="hidden" name={k} value={val} />)}
-      {state.error && <Notice tone="red">{state.error}</Notice>}
+      {state.error && <Notice tone="red">{state.error}{(() => {
+        // Problems on fields that aren't on this form (so nothing can be highlighted): list them here.
+        const shown = new Set(fields.filter((f) => !f.readOnly || f.name === "number").map((f) => f.name));
+        const off = Object.entries(state.errors ?? {}).filter(([k]) => !k.startsWith("$") && !k.endsWith("__new") && !shown.has(k));
+        return off.length ? <ul className="mt-1 list-disc pl-5">{off.map(([k, m]) => <li key={k}>{m}</li>)}</ul> : null;
+      })()}</Notice>}
       {before}
       {/* Compact forms sit in narrow side cards (e.g. Log activity), so they stack one field per row. */}
       <div className={cx("grid gap-x-4 gap-y-3", compact ? "grid-cols-1 [&>*]:min-w-0" : "sm:grid-cols-2 lg:grid-cols-3")}>

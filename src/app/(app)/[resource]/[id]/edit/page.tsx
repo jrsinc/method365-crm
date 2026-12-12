@@ -9,6 +9,8 @@ import { ProductLookup } from "@/components/product-lookup";
 import { LocationPicker } from "@/components/hrm/location-picker";
 import { WfhHome } from "@/components/hrm/wfh-home";
 import { HRM } from "@/lib/hrm-config";
+import { leaveFormFields, leaveFormOptions } from "@/lib/leave-form";
+import { WFH } from "@/lib/config";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditPage({ params }: { params: Promise<{ resource: string; id: string }> }) {
@@ -19,6 +21,9 @@ export default async function EditPage({ params }: { params: Promise<{ resource:
   const row = getRecord(def, user, id);
   if (!row) notFound();
   if (!canEdit(def, user, row)) redirect("/forbidden");
+  // Work from home requests keep their own form (no leave type to pick; home address and pin instead).
+  const leave = def.key === "leave-requests";
+  const wfh = leave && row.leave_type === WFH;
   return (
     <div className="max-w-5xl">
       <PageHeader
@@ -27,14 +32,15 @@ export default async function EditPage({ params }: { params: Promise<{ resource:
       />
       <Card>
         <RecordForm
-          fields={def.fields}
+          fields={leave ? leaveFormFields(def.fields, wfh) : def.fields}
+          hidden={wfh ? { leave_type: WFH } : undefined}
           values={row}
           action={saveRecord.bind(null, def.key, id)}
-          options={formOptions(def, user)}
+          options={leave && !wfh ? leaveFormOptions(formOptions(def, user)) : formOptions(def, user)}
           cancelHref={`/${def.key}/${id}`}
           canAssign={canAssign(def, user)}
           confirmPassword
-          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : def.key === "leave-requests" ? <WfhHome radius={HRM.homeRadiusM} /> : undefined}
+          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : wfh ? <WfhHome radius={HRM.homeRadiusM} /> : undefined}
           confirmHint={def.key === "accounts"
             ? "Account changes are checked and your sales managers are notified."
             : "Every change is checked against your password and recorded in the audit log."}

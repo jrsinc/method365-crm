@@ -72,7 +72,7 @@ export function Topbar({
 
   const iconBtn = "grid h-8 w-8 place-items-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink";
   const create = portal === "hrm" ? [
-    ["Leave request", "/leave-requests/new"], ["Timesheet", "/timesheets/edit"], ["Expense claim", "/expenses/new"], ["Asset request", "/asset-requests/new"], ["Document", "/hr-documents"],
+    ["Leave request", "/leave-requests/new"], ["Work from home", "/leave-requests/new?wfh=1"], ["Timesheet", "/timesheets/edit"], ["Expense claim", "/expenses/new"], ["Asset request", "/asset-requests/new"], ["Document", "/hr-documents"],
     ...(hrAdmin ? [["Attendance entry", "/attendance/new"]] : []),
     ...(hrAdmin ? [["Department", "/departments/new"], ["Holiday", "/holidays/new"], ["Location", "/work-locations/new"], ["Project", "/projects/new"]] : []),
   ] : [

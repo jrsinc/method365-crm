@@ -1,4 +1,5 @@
 import Link from "@/components/link";
+import { WFH_NEW_HREF } from "@/lib/leave-form";
 import { requireUser } from "@/lib/auth/dal";
 import { all, get } from "@/lib/db";
 import { hrAdmin, TEAM_SQL } from "@/lib/records";
@@ -104,6 +105,7 @@ export default async function HrmHome() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <BrowserAlertsButton />
+          {can("leave-requests") && <LinkButton href={WFH_NEW_HREF}>Apply for work from home</LinkButton>}
           {can("leave-requests") && <LinkButton href="/leave-requests/new" variant="primary">Apply for leave</LinkButton>}
         </div>
       </div>

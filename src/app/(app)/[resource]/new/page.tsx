@@ -14,6 +14,8 @@ import { ProductLookup } from "@/components/product-lookup";
 import { LocationPicker } from "@/components/hrm/location-picker";
 import { WfhHome } from "@/components/hrm/wfh-home";
 import { HRM } from "@/lib/hrm-config";
+import { leaveFormFields, leaveFormOptions } from "@/lib/leave-form";
+import { WFH } from "@/lib/config";
 import { all } from "@/lib/db";
 import { baseCurrency } from "@/lib/settings";
 import { GOODS_SQL, type GoodsInfo } from "@/lib/goods";
@@ -103,6 +105,10 @@ export default async function NewPage({ params, searchParams }: { params: Promis
       />
     </div>
   ) : null;
+  // Leave and work from home share a table but have separate forms (?wfh=1 opens the work from home one).
+  const leave = def.key === "leave-requests";
+  const wfh = leave && (str(sp, "wfh") === "1" || values.leave_type === WFH);
+  if (wfh) { hidden.leave_type = WFH; delete values.leave_type; }
   const back = str(sp, "returnTo");
   if (back.startsWith("/") && !back.startsWith("//")) hidden.returnTo = back;
   // Draft started from an email in Outlook: it's only created when saved; Cancel goes back to the email.
@@ -117,24 +123,25 @@ export default async function NewPage({ params, searchParams }: { params: Promis
   return (
     <div className="max-w-5xl">
       <PageHeader
-        title={copiedFrom ? "Copy product" : `New ${def.singular.toLowerCase()}`}
+        title={copiedFrom ? "Copy product" : wfh ? "Apply for work from home" : `New ${def.singular.toLowerCase()}`}
         subtitle={copiedFrom ? `Copy of ${copiedFrom}. Enter the new NDC / DIN number; the Material ID is given automatically.`
           : emailLink ? `Draft from an email. Nothing is saved until you press Create ${def.singular.toLowerCase()}; the email then goes on its timeline. Cancel and nothing is created.`
+          : wfh ? "Your manager or HR approves it. On those days you can check in at home. It doesn't use any leave."
           : relatedTitle ? `Linked to ${relatedTitle}` : undefined}
         crumbs={[{ href: `/${def.key}`, label: def.label }]}
       />
-      {def.key === "leave-requests" && <LeavePolicyCard user={user} />}
+      {leave && !wfh && <LeavePolicyCard user={user} />}
       <Card>
         <RecordForm
-          fields={def.fields}
+          fields={leave ? leaveFormFields(def.fields, wfh) : def.fields}
           values={values}
           hidden={hidden}
           action={saveRecord.bind(null, def.key, null)}
-          options={formOptions(def, user)}
+          options={leave && !wfh ? leaveFormOptions(formOptions(def, user)) : formOptions(def, user)}
           cancelHref={cancelHref}
-          submitLabel={`Create ${def.singular.toLowerCase()}`}
+          submitLabel={wfh ? "Submit work from home request" : `Create ${def.singular.toLowerCase()}`}
           canAssign={canAssign(def, user)}
-          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : def.key === "leave-requests" ? <WfhHome radius={HRM.homeRadiusM} /> : relatedPicker}
+          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : wfh ? <WfhHome radius={HRM.homeRadiusM} /> : relatedPicker}
           after={quoteLines}
         />
       </Card>
