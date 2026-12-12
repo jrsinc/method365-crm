@@ -2,6 +2,7 @@ import "server-only";
 import { all, get } from "./db";
 import { viewTimeZone } from "./format";
 import { HRM } from "./hrm-config";
+import { WFH } from "./config";
 import { notify } from "./notify";
 import { roleHas } from "./roles";
 import { paidAllowance, sickAllowance } from "./leave-policy";
@@ -106,9 +107,23 @@ export function allowedLocations(userId: string): WorkLocation[] {
       WHERE deactivated_at IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL${own ? " AND id = ?" : ""} ORDER BY name`, ...(own ? [own] : []));
 }
 
-/** Is this position inside an allowed location? Returns the nearest one either way. */
-export function checkPosition(userId: string, lat: number, lng: number, accuracy: number) {
-  const locs = allowedLocations(userId);
+/** Approved work from home covering this day, with the home pin given in the request. */
+export function wfhOn(userId: string, day: string) {
+  return get<{ id: string; home_address: string | null; home_lat: number; home_lng: number }>(
+    `SELECT id, home_address, home_lat, home_lng FROM hr_leave
+      WHERE owner_id = ? AND leave_type = ? AND status = 'Approved' AND deactivated_at IS NULL AND ? BETWEEN start_date AND end_date
+        AND home_lat IS NOT NULL AND home_lng IS NOT NULL ORDER BY start_date DESC LIMIT 1`, userId, WFH, day) ?? null;
+}
+
+/** A work-from-home day's home as a check-in place. Its id starts "home:" (it isn't a row in Work locations). */
+export const HOME_PREFIX = "home:";
+const homeLocation = (w: { id: string; home_lat: number; home_lng: number }): WorkLocation =>
+  ({ id: HOME_PREFIX + w.id, name: "Home", latitude: w.home_lat, longitude: w.home_lng, radius_m: HRM.homeRadiusM });
+
+/** Is this position inside an allowed location (or at home on an approved work-from-home day)? Returns the nearest one either way. */
+export function checkPosition(userId: string, lat: number, lng: number, accuracy: number, day = localToday()) {
+  const wfh = wfhOn(userId, day);
+  const locs = [...(wfh ? [homeLocation(wfh)] : []), ...allowedLocations(userId)];
   if (!locs.length) return { ok: false as const, error: "No work location is set up for you yet. Ask HR to add one under Work locations." };
   const ranked = locs.map((l) => ({ l, d: distanceM(lat, lng, l.latitude, l.longitude) })).sort((a, b) => a.d - b.d);
   const inside = ranked.find((x) => x.d - slack(accuracy) <= x.l.radius_m);
@@ -152,13 +167,13 @@ export const faceEnrolled = (userId: string) => !!get("SELECT 1 FROM hr_faces WH
 
 export type OpenAttendance = {
   id: string; date: string; check_in: string | null; check_in_at: string; location_id: string | null; away: number;
-  last_ping_at: string | null; tracking_lost: number; break_minutes: number | null;
+  last_ping_at: string | null; tracking_lost: number; break_minutes: number | null; wfh_leave_id: string | null;
 };
 
 /** The entry this person is checked in on (checked in, not out; today or a night shift from yesterday). */
 export function openAttendance(userId: string): OpenAttendance | null {
   return get<OpenAttendance>(
-    `SELECT id, date, check_in, check_in_at, location_id, away, last_ping_at, tracking_lost, break_minutes FROM hr_attendance
+    `SELECT id, date, check_in, check_in_at, location_id, away, last_ping_at, tracking_lost, break_minutes, wfh_leave_id FROM hr_attendance
       WHERE owner_id = ? AND check_in_at IS NOT NULL AND check_out_at IS NULL AND deactivated_at IS NULL
         AND check_in_at >= datetime('now', '-20 hours') ORDER BY check_in_at DESC LIMIT 1`, userId) ?? null;
 }
@@ -194,9 +209,13 @@ export function availability(day: string): PersonStatus[] {
   const leave = new Map(all<{ owner_id: string; leave_type: string; end_date: string }>(
     "SELECT owner_id, leave_type, end_date FROM hr_leave WHERE status = 'Approved' AND ? BETWEEN start_date AND end_date AND deactivated_at IS NULL", day)
     .map((l) => [l.owner_id, l]));
+  // Working from home isn't leave: those people show as checked in (at Home) or not checked in yet.
+  const home = new Set([...leave].filter(([, l]) => l.leave_type === WFH).map(([id]) => id));
+  for (const id of home) leave.delete(id);
   const att = new Map(all<{ id: string; owner_id: string; check_in: string | null; check_out: string | null; check_out_at: string | null; away: number;
     tracking_lost: number; last_ping_at: string | null; check_in_at: string | null; loc: string | null }>(
-    `SELECT a.id, a.owner_id, a.check_in, a.check_out, a.check_out_at, a.away, a.tracking_lost, a.last_ping_at, a.check_in_at, l.name loc
+    `SELECT a.id, a.owner_id, a.check_in, a.check_out, a.check_out_at, a.away, a.tracking_lost, a.last_ping_at, a.check_in_at,
+            COALESCE(l.name, CASE WHEN a.wfh_leave_id IS NOT NULL THEN 'Home' END) loc
        FROM hr_attendance a LEFT JOIN hr_locations l ON l.id = a.location_id
       WHERE a.deactivated_at IS NULL AND (a.date = ? OR (a.check_in_at IS NOT NULL AND a.check_out_at IS NULL AND a.check_in_at >= datetime('now','-20 hours')))
       ORDER BY a.date`, day).map((a) => [a.owner_id, a]));
@@ -217,6 +236,6 @@ export function availability(day: string): PersonStatus[] {
     }
     if (l) return { ...base, status: "leave" as const, detail: `${l.leave_type} until ${l.end_date}` };
     if (a && (a.check_out || a.check_out_at)) return { ...base, location: a.loc, status: "out" as const, detail: `${a.check_in ?? "?"}–${a.check_out ?? "?"}` };
-    return { ...base, status: "not_in" as const, detail: "" };
+    return { ...base, status: "not_in" as const, detail: home.has(p.id) ? "Working from home today" : "" };
   });
 }

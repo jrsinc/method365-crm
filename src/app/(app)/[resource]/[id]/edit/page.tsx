@@ -7,6 +7,8 @@ import { formOptions } from "@/lib/page-helpers";
 import { RecordForm } from "@/components/record-form";
 import { ProductLookup } from "@/components/product-lookup";
 import { LocationPicker } from "@/components/hrm/location-picker";
+import { WfhHome } from "@/components/hrm/wfh-home";
+import { HRM } from "@/lib/hrm-config";
 import { Card, PageHeader } from "@/components/ui";
 
 export default async function EditPage({ params }: { params: Promise<{ resource: string; id: string }> }) {
@@ -32,7 +34,7 @@ export default async function EditPage({ params }: { params: Promise<{ resource:
           cancelHref={`/${def.key}/${id}`}
           canAssign={canAssign(def, user)}
           confirmPassword
-          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : undefined}
+          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : def.key === "leave-requests" ? <WfhHome radius={HRM.homeRadiusM} /> : undefined}
           confirmHint={def.key === "accounts"
             ? "Account changes are checked and your sales managers are notified."
             : "Every change is checked against your password and recorded in the audit log."}

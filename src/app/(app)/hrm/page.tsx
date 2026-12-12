@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { all, get } from "@/lib/db";
 import { hrAdmin, TEAM_SQL } from "@/lib/records";
 import { moduleLevel } from "@/lib/roles";
-import { AVAILABILITY, availability, faceEnrolled, hasReports, hrNow, myLeave, myTeamIds, openAttendance, openBreak } from "@/lib/hrm";
+import { AVAILABILITY, availability, faceEnrolled, hasReports, hrNow, myLeave, myTeamIds, openAttendance, openBreak, wfhOn } from "@/lib/hrm";
 import { HRM } from "@/lib/hrm-config";
 import { appliesSql, userCountry } from "@/lib/holidays";
 import { missingTimesheets } from "@/lib/hrm-reports";
@@ -49,7 +49,9 @@ export default async function HrmHome() {
     status: open ? "in" : t?.check_out ? "done" : "not_in",
     checkIn: t?.check_in ?? null, checkOut: t?.check_out ?? null, checkInAt: t?.check_in_at ?? null,
     breakMinutes: Math.round(Number(t?.break_minutes ?? 0)), netHours: t?.net_hours ?? null,
-    location: t?.location_id ? get<{ name: string }>("SELECT name FROM hr_locations WHERE id = ?", t.location_id)?.name ?? null : null,
+    location: t?.location_id ? get<{ name: string }>("SELECT name FROM hr_locations WHERE id = ?", t.location_id)?.name ?? null
+      : t && get("SELECT 1 FROM hr_attendance WHERE id = ? AND wfh_leave_id IS NOT NULL", t.id) ? "Home" : null,
+    wfhToday: !!wfhOn(user.id, day),
     openBreak: brk ? { kind: brk.kind as "lunch" | "short", startedAt: brk.started_at } : null,
     lunchTaken: !!(t && get("SELECT 1 FROM hr_breaks WHERE attendance_id = ? AND kind = 'lunch'", t.id)),
     faceRequired: HRM.faceRequired, enrolled: faceEnrolled(user.id),

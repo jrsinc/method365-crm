@@ -23,7 +23,7 @@ export function attendanceRows(user: SessionUser, f: AttendanceFilter, limit = 2
   if (f.owner) { where.push("a.owner_id = ?"); p.push(f.owner); }
   if (f.location) { where.push("a.location_id = ?"); p.push(f.location); }
   return all<AttendanceRow>(
-    `SELECT a.id, a.date, a.owner_id, u.name employee, l.name location, a.check_in, a.check_out, a.hours, a.break_minutes, a.net_hours,
+    `SELECT a.id, a.date, a.owner_id, u.name employee, COALESCE(l.name, CASE WHEN a.wfh_leave_id IS NOT NULL THEN 'Home' END) location, a.check_in, a.check_out, a.hours, a.break_minutes, a.net_hours,
             a.away_count, a.tracking_lost, a.daily_update, a.status,
             (SELECT ph.id FROM hr_photos ph WHERE ph.attendance_id = a.id AND ph.kind = 'in' ORDER BY ph.created_at LIMIT 1) photo_in,
             (SELECT ph.id FROM hr_photos ph WHERE ph.attendance_id = a.id AND ph.kind = 'out' ORDER BY ph.created_at DESC LIMIT 1) photo_out
@@ -37,7 +37,7 @@ export function missingTimesheets(user: SessionUser, day: string, hr: boolean): 
   return all<{ id: string; name: string }>(
     `SELECT u.id, u.name FROM users u WHERE u.active = 1 AND u.is_system = 0 AND ${scope} AND u.id <> ?
        AND NOT EXISTS (SELECT 1 FROM hr_timesheets t WHERE t.owner_id = u.id AND t.date = ?)
-       AND NOT EXISTS (SELECT 1 FROM hr_leave l WHERE l.owner_id = u.id AND l.status = 'Approved' AND ? BETWEEN l.start_date AND l.end_date AND l.deactivated_at IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM hr_leave l WHERE l.owner_id = u.id AND l.status = 'Approved' AND l.leave_type <> 'Work from home' AND ? BETWEEN l.start_date AND l.end_date AND l.deactivated_at IS NULL)
      ORDER BY u.name`, ...(hr ? [] : [user.id]), user.id, day, day);
 }
 

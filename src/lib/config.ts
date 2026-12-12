@@ -117,7 +117,9 @@ export const PRICE_SEGMENTS = ["All customers", "Hospital", "Distributor", "Whol
 /* ---------- HRM ---------- */
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Intern", "Consultant"];
 export const EMPLOYEE_STATUSES = ["Active", "On probation", "On notice", "Left"];
-export const LEAVE_TYPES = ["Paid leave", "Sick leave", "Casual leave", "Unpaid leave"];
+/** Work from home: asked for and approved like leave, but it isn't time off. On those days the person can check in at the home address they gave. */
+export const WFH = "Work from home";
+export const LEAVE_TYPES = ["Paid leave", "Sick leave", "Casual leave", "Unpaid leave", WFH];
 export const LEAVE_STATUSES = ["Pending", "Approved", "Rejected", "Cancelled"];
 export const HOLIDAY_TYPES = ["Public holiday", "Company holiday", "Optional holiday"];
 export const ATTENDANCE_STATUSES = ["Present", "Remote", "Half day", "Absent", "On leave"];

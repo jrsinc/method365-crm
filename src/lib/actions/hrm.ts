@@ -8,7 +8,7 @@ import { audit } from "../audit";
 import { all, get, newId, now, run, tx } from "../db";
 import { BREAK_LABEL, HRM } from "../hrm-config";
 import {
-  alertManagers, awayState, canSeePersonal, checkPosition, distanceM, faceDistance, hrNow, isHr, minutesSince,
+  HOME_PREFIX, alertManagers, awayState, canSeePersonal, checkPosition, distanceM, faceDistance, hrNow, isHr, minutesSince,
   openAttendance, openBreak, validDescriptor,
 } from "../hrm";
 import { moduleLevel } from "../roles";
@@ -61,14 +61,18 @@ export async function punchIn(input: PunchInput): Promise<PunchResult> {
   if (existing?.check_out) return { ok: false, error: "You've already checked out today. Ask your manager or HR to correct the entry if needed." };
   const id = existing?.id ?? newId();
   const at = now();
+  // At home on an approved work-from-home day: no work location; the entry points to the request and is marked Remote.
+  const home = v.location.id.startsWith(HOME_PREFIX);
+  const locId = home ? null : v.location.id, wfhId = home ? v.location.id.slice(HOME_PREFIX.length) : null;
+  const status = home ? "Remote" : "Present";
   tx(() => {
     if (existing) {
-      run(`UPDATE hr_attendance SET check_in = ?, check_in_at = ?, location_id = ?, in_lat = ?, in_lng = ?, in_accuracy = ?, status = 'Present',
+      run(`UPDATE hr_attendance SET check_in = ?, check_in_at = ?, location_id = ?, wfh_leave_id = ?, in_lat = ?, in_lng = ?, in_accuracy = ?, status = ?,
              last_ping_at = ?, away = 0, tracking_lost = 0, updated_at = datetime('now') WHERE id = ?`,
-        time, at, v.location.id, input.lat, input.lng, input.accuracy, at, id);
+        time, at, locId, wfhId, input.lat, input.lng, input.accuracy, status, at, id);
     } else {
-      run(`INSERT INTO hr_attendance (id, owner_id, date, check_in, check_in_at, location_id, in_lat, in_lng, in_accuracy, status, last_ping_at, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Present', ?, ?)`, id, user.id, day, time, at, v.location.id, input.lat, input.lng, input.accuracy, at, user.id);
+      run(`INSERT INTO hr_attendance (id, owner_id, date, check_in, check_in_at, location_id, wfh_leave_id, in_lat, in_lng, in_accuracy, status, last_ping_at, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, user.id, day, time, at, locId, wfhId, input.lat, input.lng, input.accuracy, status, at, user.id);
     }
     const photo = photoBytes(input.photo);
     if (photo) run("INSERT INTO hr_photos (id, attendance_id, kind, data) VALUES (?, ?, 'in', ?)", newId(), id, photo);
@@ -165,7 +169,10 @@ export async function ping(fix: Fix): Promise<PingResult> {
   const wasLost = !!open.tracking_lost;
   run("UPDATE hr_attendance SET last_ping_at = ?, tracking_lost = 0 WHERE id = ?", at, open.id);
   const loc = open.location_id ? get<{ name: string; latitude: number; longitude: number; radius_m: number }>(
-    "SELECT name, latitude, longitude, radius_m FROM hr_locations WHERE id = ?", open.location_id) : null;
+    "SELECT name, latitude, longitude, radius_m FROM hr_locations WHERE id = ?", open.location_id)
+    : open.wfh_leave_id ? get<{ name: string; latitude: number; longitude: number; radius_m: number }>(
+      "SELECT 'Home' name, home_lat latitude, home_lng longitude, ? radius_m FROM hr_leave WHERE id = ? AND home_lat IS NOT NULL", HRM.homeRadiusM, open.wfh_leave_id) ?? null
+    : null;
   const dist = loc ? Math.round(distanceM(fix.lat, fix.lng, loc.latitude, loc.longitude)) : null;
   if (wasLost) {
     run("INSERT INTO hr_location_events (attendance_id, kind, lat, lng, accuracy, distance_m, note) VALUES (?, 'found', ?, ?, ?, ?, 'Location received again')",
@@ -285,11 +292,11 @@ export async function trackingState() {
 
 /**
  * Work location form: the street address at these coordinates, from OpenStreetMap (Nominatim).
- * HR only. Returns null if the lookup fails, so the address can still be typed.
+ * Used by HR for work locations and by anyone for their work-from-home address. Returns null if the lookup fails, so the address can still be typed.
  */
 export async function addressAt(lat: number, lng: number): Promise<string | null> {
-  const user = await requireUser();
-  if (!isHr(user.role) || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  await requireUser();
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
     const res = await fetch(url, { headers: { "User-Agent": "method365-crm (work location lookup)", "Accept-Language": "en" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
@@ -313,10 +320,9 @@ export async function addressAt(lat: number, lng: number): Promise<string | null
 export type Place = { label: string; lat: number; lng: number };
 const gq = globalThis as unknown as { __geoLast?: number };
 
-/** HR only: find places matching a typed address (OpenStreetMap), best match first. At most one lookup a second, as the service asks. */
+/** Find places matching a typed address (work locations, and work-from-home addresses) (OpenStreetMap), best match first. At most one lookup a second, as the service asks. */
 export async function findPlaces(query: string): Promise<{ places: Place[]; error?: string }> {
-  const user = await requireUser();
-  if (!isHr(user.role)) return { places: [], error: "Only HR can look up work locations." };
+  await requireUser();
   const q = String(query ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
   if (q.length < 3) return { places: [], error: "Type more of the address." };
   const wait = (gq.__geoLast ?? 0) + 1100 - Date.now();

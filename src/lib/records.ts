@@ -15,6 +15,7 @@ import { days as leaveDays, paidAllowance } from "./leave-policy";
 import { notify } from "./notify";
 import { countryFromAddress, holidayDates, userCountry } from "./holidays";
 import { companyDeliverTo, customerDetailIn, supplierDetailIn } from "./privacy";
+import { WFH } from "./config";
 
 export const PAGE_SIZE = 25;
 
@@ -478,6 +479,22 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
       } else if (data.status === "Cancelled" && before.status === "Approved" && String(before.start_date) <= localToday()) {
         errors.status = "This leave has already started, so it can't be cancelled here. Ask your manager or HR.";
       } else if (before.status === "Approved" && datesChanged) data.status = "Pending"; // new dates need approving again
+    }
+    // Work from home: needs the home address and its pin (check-in is allowed there on those days).
+    // Changing the home after approval sends it back for approval.
+    const pick = (k: string) => (k in data ? data[k] : before?.[k]);
+    if (String(pick("leave_type") ?? "") === WFH) {
+      const addr = String(pick("home_address") ?? "").trim();
+      const latRaw = String(pick("home_lat") ?? "").trim(), lngRaw = String(pick("home_lng") ?? "").trim();
+      const lat = Number(latRaw), lng = Number(lngRaw);
+      if (!addr) errors.home_address = "Give the address you'll work from.";
+      if (!latRaw || !lngRaw || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) {
+        errors.home_lat = "Put the pin on your home: use \"Find on map\", \"Use my current location\" or \"Get coordinates from address\" above.";
+      } else { data.home_lat = lat; data.home_lng = lng; data.home_address = addr; }
+      const homeChanged = !!before && (addr !== String(before.home_address ?? "").trim() || lat !== Number(before.home_lat) || lng !== Number(before.home_lng));
+      if (!approver && before?.status === "Approved" && homeChanged && !errors.home_lat) data.status = "Pending";
+    } else {
+      for (const k of ["home_address", "home_lat", "home_lng"]) if (k in data || before?.[k] != null) data[k] = null;
     }
     const status = String(data.status ?? before?.status ?? "");
     const type = String(data.leave_type ?? before?.leave_type ?? "");

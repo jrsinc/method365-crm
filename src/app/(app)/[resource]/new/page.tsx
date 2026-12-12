@@ -12,6 +12,8 @@ import { Card, Label, PageHeader, Select } from "@/components/ui";
 import { QuoteItems } from "@/components/quote-items";
 import { ProductLookup } from "@/components/product-lookup";
 import { LocationPicker } from "@/components/hrm/location-picker";
+import { WfhHome } from "@/components/hrm/wfh-home";
+import { HRM } from "@/lib/hrm-config";
 import { all } from "@/lib/db";
 import { baseCurrency } from "@/lib/settings";
 import { GOODS_SQL, type GoodsInfo } from "@/lib/goods";
@@ -132,7 +134,7 @@ export default async function NewPage({ params, searchParams }: { params: Promis
           cancelHref={cancelHref}
           submitLabel={`Create ${def.singular.toLowerCase()}`}
           canAssign={canAssign(def, user)}
-          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : relatedPicker}
+          before={def.key === "catalogue" ? <ProductLookup /> : def.key === "work-locations" ? <LocationPicker /> : def.key === "leave-requests" ? <WfhHome radius={HRM.homeRadiusM} /> : relatedPicker}
           after={quoteLines}
         />
       </Card>

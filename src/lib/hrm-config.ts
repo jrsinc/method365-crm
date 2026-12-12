@@ -21,6 +21,8 @@ export const HRM = {
   lunchMaxMin: num(process.env.LUNCH_BREAK_MAX_MIN, 60),
   shortMaxMin: num(process.env.SHORT_BREAK_MAX_MIN, 15),
   assetApprovalDays: Math.max(1, Math.round(num(process.env.ASSET_APPROVAL_DAYS, 2))),
+  /** On a work-from-home day, how close to the home pin a check-in has to be. */
+  homeRadiusM: Math.max(50, num(process.env.HOME_RADIUS_M, 150)),
   /** How often the browser sends its location while checked in. */
   pingSeconds: 60,
 };

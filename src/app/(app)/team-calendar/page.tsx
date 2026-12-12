@@ -15,6 +15,7 @@ const LEAVE_STYLE: Record<string, { chip: string; dot: string }> = {
   "Sick leave": { chip: "bg-orange-500 text-white hover:bg-orange-600", dot: "bg-orange-500" },
   "Casual leave": { chip: "bg-teal-500 text-white hover:bg-teal-600", dot: "bg-teal-500" },
   "Unpaid leave": { chip: "bg-slate-500 text-white hover:bg-slate-600", dot: "bg-slate-500" },
+  "Work from home": { chip: "bg-emerald-100 text-emerald-900 ring-1 ring-inset ring-emerald-400 hover:bg-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-100", dot: "bg-emerald-400" },
 };
 const leaveStyle = (t: string) => LEAVE_STYLE[t] ?? { chip: "bg-indigo-500 text-white hover:bg-indigo-600", dot: "bg-indigo-500" };
 const HOLIDAY_STYLE: Record<string, { cell: string; tag: string; dot: string }> = {
@@ -67,8 +68,9 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
   const types = [...new Set([...Object.keys(LEAVE_STYLE), ...leave.map((l) => l.leave_type)])];
   const days = cells.filter((c): c is string => !!c);
   const working = days.filter((c) => !isWeekend(c) && !holidays.has(c)).length;
-  const offToday = day.startsWith(m) && !isWeekend(day) ? onDay(day) : [];
-  const people = new Set(leave.map((l) => l.owner_id)).size;
+  // Working from home isn't time off: it shows on the calendar but doesn't count as away.
+  const offToday = day.startsWith(m) && !isWeekend(day) ? onDay(day).filter((l) => l.leave_type !== "Work from home") : [];
+  const people = new Set(leave.filter((l) => l.leave_type !== "Work from home").map((l) => l.owner_id)).size;
   const thisMonth = m === day.slice(0, 7);
 
   return (

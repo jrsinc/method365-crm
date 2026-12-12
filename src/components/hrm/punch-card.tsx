@@ -11,6 +11,8 @@ export type PunchState = {
   status: "not_in" | "in" | "done";
   checkIn: string | null; checkOut: string | null; checkInAt: string | null;
   breakMinutes: number; netHours: number | null; location: string | null;
+  /** Approved work from home today: check-in is allowed at the home address too. */
+  wfhToday?: boolean;
   openBreak: { kind: "lunch" | "short"; startedAt: string } | null; lunchTaken: boolean;
   faceRequired: boolean; enrolled: boolean; canLog: boolean;
   lunchMax: number; shortMax: number;
@@ -94,6 +96,7 @@ export function PunchCard({ s }: { s: PunchState }) {
           <dd className="font-semibold tabular-nums" suppressHydrationWarning>{s.status === "done" ? (s.netHours ?? "—") : s.status === "in" ? clock(workedMs) : "—"}</dd></div>
       </dl>
       {s.location && s.status !== "not_in" && <p className="text-xs text-ink-3">At {s.location} · breaks {s.breakMinutes} min</p>}
+      {s.wfhToday && s.status === "not_in" && <p className="rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">You're working from home today: you can check in at the home address in your request.</p>}
 
       {s.status === "in" && (
         <div className={cx("rounded-md px-3 py-2 text-xs", track?.error ? "bg-danger-soft text-danger" : track?.away && !track.onBreak ? "bg-danger-soft text-danger" : "bg-surface-2 text-ink-2")} role="status">
