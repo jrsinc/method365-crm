@@ -130,7 +130,8 @@ export function checkPosition(userId: string, lat: number, lng: number, accuracy
   if (inside) return { ok: true as const, location: inside.l, distance: Math.round(inside.d) };
   const n = ranked[0];
   return { ok: false as const, location: n.l, distance: Math.round(n.d),
-    error: `You're about ${Math.round(n.d).toLocaleString("en-US")} m from ${n.l.name}. You can check in within ${n.l.radius_m} m.` };
+    error: `Your device puts you about ${Math.round(n.d).toLocaleString("en-US")} m from ${n.l.name}${accuracy ? ` (accurate to about ${Math.round(accuracy).toLocaleString("en-US")} m)` : ""}. You can check in within ${n.l.radius_m} m.`
+      + " Computers without GPS often show the wrong place: try your phone, or ask HR to check the location's pin and radius." };
 }
 
 /** Away needs a clear step outside (radius + a margin), back needs a clear step inside, so GPS jitter doesn't flip it. */

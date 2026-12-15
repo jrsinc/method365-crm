@@ -33,7 +33,11 @@ async function verify(user: SessionUser, input: PunchInput, what: "check in" | "
   if (!validFix(input)) return { error: "Your location isn't available. Allow location access and try again." };
   const pos = checkPosition(user.id, input.lat, input.lng, input.accuracy);
   if (!pos.ok) {
-    await audit(user, `attendance.${what === "check in" ? "checkin" : "checkout"}.denied`, "attendance", null, { reason: "location", distance_m: pos.distance ?? null });
+    await audit(user, `attendance.${what === "check in" ? "checkin" : "checkout"}.denied`, "attendance", null, {
+      reason: "location", distance_m: pos.distance ?? null, accuracy_m: Math.round(input.accuracy),
+      location: pos.location?.name ?? null, radius_m: pos.location?.radius_m ?? null,
+      device_at: `${input.lat.toFixed(5)}, ${input.lng.toFixed(5)}`,
+    });
     return { error: pos.error };
   }
   if (HRM.faceRequired) {
