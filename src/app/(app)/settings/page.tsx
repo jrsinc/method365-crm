@@ -4,7 +4,7 @@ import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser, can } from "@/lib/auth/dal";
-import type { Permission } from "@/lib/config";
+import { ERP_PERMISSIONS, type ErpPermission, type Permission } from "@/lib/config";
 import { getRoles, roleHas } from "@/lib/roles";
 import { get, run } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -29,6 +29,7 @@ const PERM_LABELS: Record<Permission, string> = {
   "products.manage": "Product master and pricing",
   admin: "Administration",
   "hr.manage": "HR administration (HRM)",
+  ...(Object.fromEntries(ERP_PERMISSIONS.map(([p, l]) => [p, `ERP: ${l}`])) as Record<ErpPermission, string>),
 };
 
 async function savePreferences(fd: FormData) {

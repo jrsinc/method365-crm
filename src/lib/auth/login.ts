@@ -83,13 +83,14 @@ async function sendOtp(c: Challenge, user: { email: string; name: string }) {
   }
 }
 
-/** Where to go once signed in: the page that asked for sign-in (only the Outlook add-in's connect page), else the dashboard. */
+/** Where to go once signed in: the page that asked for sign-in (the Outlook add-in's connect page or the ERP handoff), else the dashboard. */
 async function afterLogin() {
   const jar = await cookies();
   const next = jar.get("m365_after_login")?.value ?? "";
   if (next) jar.delete("m365_after_login");
   // Otherwise the portal used last (CRM or HRM).
-  return next === "/addin/connect" ? next : PORTAL_HOME[readPortal(jar.get(PORTAL_COOKIE)?.value)];
+  if (next === "/addin/connect" || /^\/erp\/continue\?state=[\w-]{20,128}$/.test(next)) return next;
+  return PORTAL_HOME[readPortal(jar.get(PORTAL_COOKIE)?.value)];
 }
 
 export async function submitEmail(_: LoginState, form: FormData): Promise<LoginState> {

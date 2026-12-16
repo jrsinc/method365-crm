@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /** Optimistic check only: real authorization happens on the server for every page and action. */
 // The company logo is public so the sign-in page and public web forms can show it.
 // The Outlook add-in's panel files and services (the services check their own token).
-const PUBLIC = [/^\/addin\/[\w.-]+\.(html|js|css|png)$/, /^\/api\/addin\//,/^\/login/, /^\/f\//, /^\/api\/forms\//, /^\/api\/branding\/logo$/, /^\/brand\//, /^\/(icon|apple-icon)(\.png)?$/, /^\/_next\//, /^\/favicon/];
+const PUBLIC = [/^\/addin\/[\w.-]+\.(html|js|css|png)$/, /^\/api\/addin\//,/^\/login/, /^\/erp\/handoff$/, /^\/f\//, /^\/api\/forms\//, /^\/api\/branding\/logo$/, /^\/brand\//, /^\/(icon|apple-icon)(\.png)?$/, /^\/_next\//, /^\/favicon/];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;

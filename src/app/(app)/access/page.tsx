@@ -6,7 +6,7 @@ import { getRoles, roleReturnTo, MODULES, MODULE_LEVELS, type ModuleLevel } from
 import { deleteRole, saveRole, setUserRole } from "@/lib/actions/team";
 import { str, type SP } from "@/lib/page-helpers";
 import { Avatar, Badge, Button, Card, Input, Label, LinkButton, Notice, PageHeader, Select, Textarea, cx } from "@/components/ui";
-import type { Permission } from "@/lib/config";
+import { ERP_PERMISSIONS, type Permission } from "@/lib/config";
 
 export const metadata = { title: "Access roles" };
 
@@ -20,6 +20,8 @@ const PERMS: [Permission, string, string][] = [
   ["products.manage", "Product master and pricing", "Others can add products only as Pending Approval."],
   ["admin", "Administration", "Users, roles, settings, audit log."],
   ["hr.manage", "HR administration (HRM)", "See and manage every employee, leave request and attendance record. Others see their own and their team's."],
+  // ERP permissions, prefixed so they read as their own group.
+  ...ERP_PERMISSIONS.map(([p, l, h]) => [p, `ERP: ${l}`, h] as [Permission, string, string]),
 ];
 
 export default async function Access({ searchParams }: { searchParams: Promise<SP> }) {

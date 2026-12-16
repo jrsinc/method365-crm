@@ -11,7 +11,7 @@ import { getResource } from "../resources";
 import { recalcQuote } from "../records";
 import { canReview, getReview, managerChain, type Review } from "../reviews";
 import { getRoles, invalidateRoles, MODULES, MODULE_LEVELS, type ModuleLevel, roleReturnTo } from "../roles";
-import type { Permission } from "../config";
+import { ERP_PERMISSIONS, type Permission } from "../config";
 import { notify } from "../notify";
 
 const go = (path: string, msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}msg=${encodeURIComponent(msg)}`);
@@ -133,7 +133,7 @@ export async function saveReportingLine(userId: string, fd: FormData) {
 
 /* ---------------- access roles ---------------- */
 
-const PERMS: Permission[] = ["records.read.all", "records.write", "records.assign", "bulk", "reports", "forms.manage", "products.manage", "admin", "hr.manage"];
+const PERMS: Permission[] = ["records.read.all", "records.write", "records.assign", "bulk", "reports", "forms.manage", "products.manage", "admin", "hr.manage", ...ERP_PERMISSIONS.map((p) => p[0])];
 
 export async function saveRole(key: string | null, fd: FormData) {
   const admin = await requireSuperAdmin();

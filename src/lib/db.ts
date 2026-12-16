@@ -5,7 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { seed } from "./seed";
 import { RESOURCES } from "./resources";
-import { CREATED_BY_TABLES, ROLE_LABELS, ROLE_PERMISSIONS, SYSTEM_ADMIN_EMAIL } from "./config";
+import { CREATED_BY_TABLES, ROLE_LABELS, ROLE_PERMISSIONS, SCHEMA_VERSION, SYSTEM_ADMIN_EMAIL } from "./config";
 
 const DB_PATH = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "crm.db");
 
@@ -959,6 +959,22 @@ function migrate(db: DatabaseSync) {
       BEGIN SELECT RAISE(ABORT, 'Recorded changes cannot be altered.'); END;
     CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity, entity_id);
     CREATE INDEX IF NOT EXISTS idx_change_reviews_record ON change_reviews(entity, record_id);`);
+
+  // ERP sign-in handoff: one-time codes (stored as a hash, 60 seconds, single use) that the ERP exchanges for its own session.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS erp_handoff_codes (
+      code_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      crm_session_hash TEXT NOT NULL,
+      state TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_erp_handoff_expires ON erp_handoff_codes(expires_at);`);
+
+  // Last: stamp the schema version the ERP checks before it starts.
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 }
 
 export type Row = Record<string, unknown>;

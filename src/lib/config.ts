@@ -43,7 +43,29 @@ export type Permission =
   | "forms.manage"
   | "products.manage"
   | "admin"
-  | "hr.manage";
+  | "hr.manage"
+  // ERP (erp.method365sign.com). Keep identical to the ERP's src/lib/permissions.ts.
+  | ErpPermission;
+
+export const ERP_PERMISSIONS = [
+  ["erp.view", "Open the ERP", "See stock, receipts, shipments and reports. Needed for everything else below."],
+  ["erp.receive", "Receive goods", "Book receipts against purchase orders and returns, scan, print the Goods Receipt Report."],
+  ["erp.store", "Put away and move stock", "Put away, move between bins and warehouses, count stock."],
+  ["erp.ship", "Pick, pack and ship", "Pick lists, packing, shipping documents."],
+  ["erp.qa", "QA release and checks", "Release or reject quarantined stock, second checks, QA approvals on ERP records."],
+  ["erp.adjust", "Adjust stock", "Stock adjustments with a reason (above the set value they need approval)."],
+  ["erp.approve", "Approve adjustments", "Approve stock adjustments above the set value."],
+  ["erp.recall", "Recalls", "Put lots on recall hold, run recall and mock-recall reports."],
+  ["erp.quality", "Quality events", "Complaints, deviations, spills and other quality records."],
+  ["erp.facility", "Facility and equipment", "Cleaning, pest control, maintenance, calibration, security and continuity records."],
+  ["erp.unblinded", "See unblinded data", "Treatment-arm and randomisation data for blinded studies. Give to unblinded staff only."],
+  ["erp.settings", "ERP settings", "Warehouses, bins, units and other ERP set-up."],
+] as const;
+export type ErpPermission = (typeof ERP_PERMISSIONS)[number][0];
+
+/** Database schema version (PRAGMA user_version), stamped at the end of migrate(). The ERP refuses to run on any
+ *  other version. Raise it whenever a shared table changes, and release the matching ERP. */
+export const SCHEMA_VERSION = 1;
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[] | "*"> = {
   SUPER_ADMIN: "*",
