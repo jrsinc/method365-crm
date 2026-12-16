@@ -88,7 +88,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
         { href: "/settings", label: "Settings", icon: "gear", match: ["/settings", "/admin", "/profile"] },
       ],
     },
-    { title: "Help", items: [{ href: "/tickets", label: perms.superAdmin ? "Support tickets" : "Raise a ticket", icon: "lifebuoy", badge: openTickets }] },
+    { title: "Help", items: [{ href: "/guide", label: "User guide", icon: "help" }, { href: "/tickets", label: perms.superAdmin ? "Support tickets" : "Raise a ticket", icon: "lifebuoy", badge: openTickets }] },
   ];
 
   const crmGroups: { title?: string; items: Item[] }[] = [

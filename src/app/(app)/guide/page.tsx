@@ -1,7 +1,9 @@
 import Link from "@/components/link";
 import { requireUser } from "@/lib/auth/dal";
 import { APP_NAME, PROVIDED_BY } from "@/lib/config";
-import { roleLabel } from "@/lib/roles";
+import { MODULES, moduleLevel, roleLabel } from "@/lib/roles";
+import { cookies } from "next/headers";
+import { PORTAL_COOKIE, readPortal } from "@/lib/portal";
 import { Card, cx } from "@/components/ui";
 import { Icon } from "@/components/icons";
 
@@ -55,7 +57,7 @@ function Flow({ title, nodes, branches }: { title: string; nodes: Node[]; branch
 
 /* ---------- guide content ---------- */
 
-type Section = { id: string; icon: string; title: string; intro: string; steps: React.ReactNode[]; flow?: React.ReactNode; tip?: React.ReactNode; who?: string };
+type Section = { id: string; icon: string; title: string; intro: string; steps: React.ReactNode[]; flow?: React.ReactNode; tip?: React.ReactNode };
 
 const L = ({ href, children }: { href: string; children: React.ReactNode }) => <Link href={href} className="font-medium text-accent hover:underline">{children}</Link>;
 
@@ -68,7 +70,7 @@ const SECTIONS: Section[] = [
       <>Enter your password. Five wrong passwords lock the account for a while; an administrator can unlock it sooner.</>,
       <>When two-factor sign-in is on, enter the code from the email. You can turn two-factor <strong>on</strong> in your profile, but only an administrator can turn it off.</>,
       <>Use the sidebar to move between modules (collapse it with the panel icon at the bottom). <kbd className="rounded border border-line px-1 text-xs">Ctrl K</kbd> searches, <strong>+</strong> in the top bar creates any record, and the bell shows your notifications.</>,
-      <><strong>Every change asks for your password</strong>: edit forms, stage and status buttons, ticking a task done, moving a card, product and quote lines, converting a lead and every admin setting. A wrong password changes nothing and is logged.</>,
+      <><strong>Every change asks for your password</strong>: edit forms, stage and status buttons, ticking a task done, moving a card, product and quote lines, and converting a lead. A wrong password changes nothing and is logged.</>,
       <>Every dropdown can be <strong>typed in</strong>: click it and start typing, and only the matching options are listed. When what you typed isn&apos;t there, pick <strong>+ Create &ldquo;…&rdquo;</strong> to add it (a company, contact, supplier, product, or a new option for everyone such as an industry).</>,
       <>On a record page, <strong>Minimise »</strong> at the top of the right-hand panel (tasks, activity, record info) folds it into a slim bar so the record uses the full width. <strong>« Show</strong> brings it back; your choice is remembered on that computer.</>,
       <>A thin bar at the very top of the window shows that the next page is loading.</>,
@@ -84,32 +86,30 @@ const SECTIONS: Section[] = [
   },
   {
     id: "visibility", icon: "shield", title: "Who sees which records",
-    intro: "You see the work that's yours. Managers also see their team's. Super Admins see everything.",
+    intro: "You see the work that's yours. Managers also see their team's.",
     steps: [
       <><strong>Everyone</strong> sees the leads, contacts, opportunities, quotes, sales and purchase orders, cases, tasks and activities that are <strong>assigned to them</strong> or that <strong>they created</strong>.</>,
       <><strong>Accounts</strong>: everyone sees the whole company list. Only the owner, the person who created it and their managers can edit an account.</>,
       <><strong>Managers</strong> also see everything assigned to anyone who reports to them in the <L href="/organogram">Organogram</L>, directly or further down.</>,
-      <><strong>Super Admins</strong> see all records. A Super Admin can also give a role <em>See every record</em> on Access roles.</>,
+      <>Some roles can see every record; your administrator sets this.</>,
       <>Home, Analytics, Reports, Forecast and the Calendar follow the same rule, so your numbers only include the records you can see.</>,
       <>Product Master, price books, suppliers and approvals are shared by everyone who has access to that module.</>,
-      <><strong>Support tickets</strong>: you see the tickets you raised; Super Admins see all of them.</>,
+      <><strong>Support tickets</strong>: you see the tickets you raised.</>,
     ],
     flow: (
       <Flow title="Can I see this record?"
-        nodes={[{ label: "Open a record", kind: "start" }, { label: "Super Admin", kind: "check" }, { label: "See it", kind: "end" }]}
-        branches={[{ from: "Super Admin", to: "Is it assigned to you, created by you, or assigned to someone in your team? Yes → see it. No → it's hidden." }]} />
+        nodes={[{ label: "Open a record", kind: "start" }, { label: "Yours or your team's", kind: "check", note: "assigned to or created by" }, { label: "See it", kind: "end" }]}
+        branches={[{ from: "Yours or your team's", to: "It's hidden, unless your role can see every record." }]} />
     ),
   },
   {
-    id: "team", icon: "users", title: "Organogram, edit reviews and access",
-    intro: "Who reports to whom, who checks your edits, and what each role can open.",
+    id: "team", icon: "users", title: "Organogram and edit reviews",
+    intro: "Who reports to whom, and who checks your edits.",
     steps: [
-      <><L href="/organogram">Organogram</L> shows the reporting tree. Super Admins click a person to see their details and change who they report to, their job title and department.</>,
-      <>Every edit is saved straight away and sent to the editor&apos;s manager (Super Admins when someone has no manager; account edits also go to every sales manager). The editor simply sees the change saved; there&apos;s no &ldquo;pending&rdquo; on their screen.</>,
+      <><L href="/organogram">Organogram</L> shows the reporting tree: who you report to and who reports to you. If yours is wrong, ask your administrator.</>,
+      <>Every edit is saved straight away and sent to the editor&apos;s manager (account edits also go to every sales manager). The editor simply sees the change saved; there&apos;s no &ldquo;pending&rdquo; on their screen.</>,
       <>In <L href="/change-reviews">Edit reviews</L> the manager sees each field&apos;s old and new value and can <strong>Accept</strong> or <strong>Revoke edit</strong>. Revoking puts the old values back. The editor is told either way.</>,
-      <>Managers can narrow the list with <strong>Edited by</strong> (one person), tick several edits (or <strong>Select all</strong>) and use <strong>Accept selected</strong> or <strong>Revoke selected</strong> with one password.</>,
-      <><L href="/access">Access roles</L> is for Super Admins only: create roles, tick their permissions, and set each module to No access, View only, View &amp; edit, or Full.</>,
-      <>When adding or editing a user, a Super Admin can pick <strong>＋ Create a new role…</strong> at the bottom of the Access role dropdown. After saving the new role you&apos;re taken back with it selected.</>,
+      <><strong>If you&apos;re a manager:</strong> you can narrow the list with <strong>Edited by</strong> (one person), tick several edits (or <strong>Select all</strong>) and use <strong>Accept selected</strong> or <strong>Revoke selected</strong> with one password.</>,
     ],
     flow: (
       <Flow title="An edit and its review"
@@ -122,7 +122,7 @@ const SECTIONS: Section[] = [
     id: "leads", icon: "funnel", title: "Leads",
     intro: "A lead is someone who might buy but isn't a customer yet.",
     steps: [
-      <>Leads arrive from web forms, Outlook emails, <L href="/import">Import</L> (administrators) or <L href="/leads/new">Add Lead</L>.</>,
+      <>Leads arrive from web forms, Outlook emails or <L href="/leads/new">Add Lead</L>.</>,
       <>Web form submissions that look like spam wait in <L href="/leads/review-queue">Web form review</L>. <strong>Release</strong> genuine ones and <strong>Reject</strong> the rest. Rejected ones are kept for the record, not deleted.</>,
       <>Work the lead: set Status (New → Contacted → Qualified …), Source, Assigned to and Expected value.</>,
       <>When it&apos;s real, open the lead and use <strong>Convert lead</strong>. This creates the account, contact and (optionally) an opportunity, and keeps the history.</>,
@@ -193,7 +193,7 @@ const SECTIONS: Section[] = [
     steps: [
       <>On a <strong>Won</strong> or <strong>Accepted</strong> quote click <strong>Create sales order</strong>. A <L href="/sales-orders">Sales order</L> (SO-00001…) is made with the quote&apos;s lines, prices, addresses and terms. Add the customer&apos;s PO number, ship date and status on the sales order.</>,
       <>On the sales order, under <strong>Create a purchase order</strong>, choose the supplier, tick the lines to order and confirm. A Draft <L href="/purchase-orders">Purchase order</L> (PO-00001…) is made at that supplier&apos;s current prices (Supplier prices), else the product&apos;s supplier price. Lines without a price show &ldquo;No price&rdquo;: enter the cost and <strong>Save lines</strong>.</>,
-      <>Both have a <strong>PDF</strong> with your company branding. On a purchase order, <strong>Email to supplier</strong> saves an Outlook draft with the PO table and PDF; the subject includes the PO number and the opportunity ID. The PO then shows as Sent.</>,
+      <>Both have a <strong>PDF</strong> with your company branding. The company&apos;s sales order or purchase order terms, when set, print on the page after the order. On a purchase order, <strong>Email to supplier</strong> saves an Outlook draft with the PO table and PDF; the subject includes the PO number and the opportunity ID. The PO then shows as Sent.</>,
       <>Order lines are the order&apos;s own copy: changing the quote or product later doesn&apos;t change them. Edit them on the order and <strong>Save lines</strong> (asks for your password).</>,
       <>The opportunity, account, quote and supplier pages list their sales and purchase orders.</>,
     ],
@@ -206,10 +206,10 @@ const SECTIONS: Section[] = [
   },
   {
     id: "tickets", icon: "lifebuoy", title: "Support tickets",
-    intro: "Something not working? Tell the administrators.",
+    intro: "Something not working? Tell the support team.",
     steps: [
       <>Click <L href="/tickets/new">Raise a ticket</L> (in the menu under Help). Give it a subject, category and priority, say where it happened (page or record) and what happened. Copy any error message.</>,
-      <>Every Super Admin is notified. They reply in the ticket&apos;s <strong>Conversation</strong>, assign it and set its status (New → In Progress → Waiting for user → Resolved → Closed).</>,
+      <>The support team replies in the ticket&apos;s <strong>Conversation</strong> and moves it through New → In Progress → Waiting for user → Resolved → Closed. When it says <em>Waiting for user</em>, they need an answer from you.</>,
       <>You&apos;re notified of every reply and change, and can reply on the ticket yourself. You only see your own tickets.</>,
     ],
   },
@@ -267,34 +267,140 @@ const SECTIONS: Section[] = [
       <><L href="/analytics">Analytics</L> charts revenue, pipeline, lead sources and owner performance.</>,
       <><L href="/reports">Reports</L> has tables for pipeline, leads going cold, case aging, approvals, campaign spend, workload and data quality.</>,
       <><L href="/forecast">Forecast</L> splits commit, best case and pipeline by owner, stage, account or month.</>,
-      <><strong>Export</strong> to CSV is for administrators only. Every export is recorded in the audit log.</>,
+    ],
+  },
+];
+
+/* ---------- HRM ---------- */
+
+const HRM_SECTIONS: Section[] = [
+  {
+    id: "hrm-start", icon: "users", title: "The HRM portal",
+    intro: "Attendance, leave, timesheets, expenses, assets and your HR records.",
+    steps: [
+      <>Use <strong>Switch to HRM</strong> at the bottom of the left menu (and <strong>Switch to CRM</strong> to go back). The menu, search and notifications change to that portal, and it opens on the one you used last.</>,
+      <>In the HRM menu, <strong>Leave</strong> is your leave requests, <strong>Payroll</strong> your payslips and <strong>Documents</strong> your HR documents.</>,
+      <>The <L href="/hrm">Dashboard</L> reminds you in amber when something is waiting: enrol your Face ID, confirm an asset you&apos;ve been given, or add your personal and emergency details.</>,
+      <><strong>Turn on browser alerts</strong> on the dashboard to get pop-up notices even when the page is in the background.</>,
     ],
   },
   {
-    id: "admin", icon: "gear", title: "Administration",
-    intro: "For administrators and Super Admins.", who: "admin",
+    id: "checkin", icon: "clock", title: "Checking in and out",
+    intro: "Check in on the HRM Dashboard when you start, and check out when you finish.",
     steps: [
-      <><L href="/settings?tab=users">Settings → Users</L>: add people, set their manager and access role, require two-factor, unlock accounts.</>,
-      <><L href="/settings?tab=configuration">Configuration</L>: approval limit, security policy (2FA, lockout, session length), record numbering and currencies.</>,
-      <><L href="/import">Import</L> accounts, contacts, leads and products from CSV; <L href="/migration">Migration</L> tracks larger loads from an old system.</>,
-      <><L href="/audit-logs">Audit Logs</L> record every sign-in, change, refused delete, export and failed password check. The log can&apos;t be changed or deleted.</>,
-      <><strong>Super Admins only:</strong> <L href="/access">Access roles</L>, <L href="/branding">Company branding</L> (your company logo and details on the menu, sign-in page, emails and documents) and <L href="/backup">Backup &amp; restore</L> (daily automatic backups, download, restore).</>,
-      <><strong>Super Admins</strong> can <strong>Deactivate</strong> a record (hidden from lists and dropdowns, kept, can be reactivated) or <strong>Delete</strong> it permanently, which needs a <strong>reason</strong> and the password. A copy and the reason are kept in <L href="/admin/deleted">Deleted records</L>. A record that other records still use can&apos;t be deleted; deactivate it instead. Everyone else changes the status instead.</>,
-      <>The website&apos;s product search page sends quote requests to the CRM&apos;s <strong>Website quote requests</strong> web form: each one arrives as a new lead and its owner is notified.</>,
+      <>First enrol your face once on <L href="/face-id">Face ID</L>: <strong>Enrol my Face ID</strong> takes five pictures. Sit in good light, alone, and move your head a little between them. To enrol again, ask your manager or HR to reset it.</>,
+      <>On the <L href="/hrm">Dashboard</L>, under <strong>My day</strong>, press <strong>Check in</strong>. Allow the browser to use your location and camera. You must be inside your work location&apos;s area, and your face must match. You can check in once a day; your manager is told.</>,
+      <>Use your <strong>phone</strong> if you can. Computers without GPS often guess the location wrongly and the check-in is refused.</>,
+      <>Breaks: <strong>Lunch break</strong> (once a day, 60 minutes) or <strong>Short break</strong> (15 minutes), then <strong>End break</strong>. If a break runs over, the timer turns red and your manager is told.</>,
+      <>While you&apos;re checked in, your location is checked once a minute. If you leave the work location, you see &ldquo;Your manager has been told.&rdquo; If no location arrives for 15 minutes, your manager gets a &ldquo;Tracking lost&rdquo; alert. Keep the HRM page open on your phone or computer. Breaks pause these alerts.</>,
+      <><strong>Check out</strong> asks <em>What did you do today?</em> (at least 10 characters; your manager reads it). Then <strong>Check out now</strong> checks your location and face again.</>,
+      <><L href="/attendance">Attendance</L> lists your days: in, out, breaks, net hours and away alerts. You can&apos;t change them yourself; if one is wrong, ask your manager or HR.</>,
+    ],
+    flow: (
+      <Flow title="A working day"
+        nodes={[{ label: "Check in", kind: "start" }, { label: "At work location", kind: "check", note: "or home on a work from home day" }, { label: "Face matches", kind: "check" },
+          { label: "Working", note: "location checked every minute" }, { label: "Breaks" }, { label: "Daily update" }, { label: "Check out", kind: "end" }]}
+        branches={[{ from: "At work location", to: "Refused, with how far away you are. Move closer or use your phone." },
+          { from: "Face matches", to: "Refused and your manager is alerted. Try again in good light." }]} />
+    ),
+  },
+  {
+    id: "leave", icon: "calendar", title: "Leave and holidays",
+    intro: "Ask for time off and see who's away.",
+    steps: [
+      <>Click <strong>Apply for leave</strong> on the Dashboard or <L href="/leave-requests/new">New leave request</L>. Choose Paid, Sick, Casual or Unpaid leave, the From and To dates and a reason. Working days are counted for you (weekdays, not holidays). A <strong>Half day</strong> has the same From and To date and counts as 0.5.</>,
+      <>The card at the top of <L href="/leave-requests">Leave</L> shows your paid leave available, how much you&apos;ve built up and used, what&apos;s waiting for approval and your sick leave left. <L href="/leave-policy">Read the full leave policy</L> for the rules.</>,
+      <>A request can&apos;t overlap another one, and paid leave can&apos;t go over what you&apos;ve built up.</>,
+      <>Your manager (or HR) approves or rejects it, and you&apos;re told either way. Changing the dates of approved leave sends it back for approval.</>,
+      <>To cancel, edit the request and set Status to <strong>Cancelled</strong>. Leave that has already started can&apos;t be cancelled; ask your manager or HR.</>,
+      <><L href="/holidays">Holidays</L> shows the year&apos;s public, company and optional holidays for your country, with your approved leave. <L href="/team-calendar">Team calendar</L> shows the month&apos;s leave and work from home days for you, your team and your manager.</>,
+    ],
+    flow: (
+      <Flow title="A leave request"
+        nodes={[{ label: "Apply for leave", kind: "start" }, { label: "Enough balance, no overlap", kind: "check" }, { label: "Pending" },
+          { label: "Manager approves", kind: "check" }, { label: "Approved", kind: "end", note: "on the team calendar" }]}
+        branches={[{ from: "Enough balance, no overlap", to: "Not saved: change the dates or the leave type." },
+          { from: "Manager approves", to: "Rejected, with the manager's note. You're told." }]} />
+    ),
+  },
+  {
+    id: "wfh", icon: "home", title: "Work from home",
+    intro: "Ask to work from home on given days. It doesn't use any leave.",
+    steps: [
+      <>Click <strong>Apply for work from home</strong> on the Dashboard or the Leave page.</>,
+      <>Give the dates, your <strong>Home address</strong> and put the pin on your home with <strong>Find on map</strong>, <strong>Use my current location</strong> (best when you&apos;re at home) or <strong>Get coordinates from address</strong>. Add your work plan under <strong>Reason / work plan</strong>, then <strong>Submit work from home request</strong>.</>,
+      <>Your manager or HR approves it. On approved days the Dashboard says you&apos;re working from home, and you can check in within about 150 m of your home pin (or at the office as usual). Your location is tracked from home in the same way.</>,
+      <>Changing the home address after approval sends the request back for approval. You still fill in your timesheet on those days.</>,
+    ],
+  },
+  {
+    id: "timesheets", icon: "report", title: "Timesheets",
+    intro: "One timesheet a day: what you worked on and for how long.",
+    steps: [
+      <>On <L href="/timesheets">Timesheet</L> click <strong>Fill in today&apos;s timesheet</strong>. For each row choose the <strong>Project</strong>, type the task and the <strong>Hours</strong>; add the number of receiving and outgoing if they apply. <strong>+ Add row</strong> adds more.</>,
+      <>Press <strong>Submit</strong>. No future dates, and at most 24 hours in a day.</>,
+      <>Your manager approves or rejects it. A rejected timesheet shows the manager&apos;s comment: fix it and <strong>Resubmit</strong>. Approved timesheets are locked.</>,
+      <>Your manager sees who hasn&apos;t submitted today (people on approved leave aren&apos;t listed).</>,
+    ],
+  },
+  {
+    id: "expenses", icon: "quote", title: "Expense claims",
+    intro: "Claim back money you spent for work.",
+    steps: [
+      <>On <L href="/expenses">Expenses</L> click <strong>New claim</strong>: date, category, amount, currency, merchant and a description.</>,
+      <>Attach the receipt (photo or PDF, up to 10 MB). No receipt? Pick <strong>No receipt</strong> and say why; your manager is told.</>,
+      <>Press <strong>Submit claim</strong>. Your manager or HR approves or rejects it (with a reason), and you&apos;re told. While it&apos;s still Submitted you can <strong>Withdraw this claim</strong>.</>,
+      <>When it&apos;s paid you&apos;re asked <em>Did you receive the money?</em>: answer <strong>Yes, I received it</strong> or <strong>I haven&apos;t received it</strong>.</>,
+    ],
+    flow: (
+      <Flow title="An expense claim"
+        nodes={[{ label: "New claim", kind: "start" }, { label: "Submitted" }, { label: "Approved", kind: "check" }, { label: "Reimbursed" }, { label: "You confirm you got it", kind: "end" }]}
+        branches={[{ from: "Approved", to: "Rejected with a reason. You're told." }]} />
+    ),
+  },
+  {
+    id: "assets", icon: "box", title: "Assets (laptops, phones and other equipment)",
+    intro: "Equipment the company gives you.",
+    steps: [
+      <>When something is assigned to you, open <L href="/assets">Assets</L> → <strong>My assets</strong> and use <strong>Confirm you&apos;ve received it</strong>: type the model number printed on it, add a photo and its condition, then <strong>Confirm receipt</strong>. If the model number doesn&apos;t match, your manager is alerted.</>,
+      <>Need something? <strong>Request an asset</strong>: what you need, why, the priority, where to buy it and the estimated price, then <strong>Send request</strong>. Your manager decides within 2 working days, or it goes to management. You can withdraw it while it&apos;s Pending.</>,
+      <>Broken, lost or needs service? Open the asset and use <strong>Report a problem</strong> (with a photo if you can). Your manager is told and you&apos;re kept updated.</>,
+    ],
+  },
+  {
+    id: "my-records", icon: "file", title: "Payslips, documents and my details",
+    intro: "Your own HR records. Only you, your manager and HR can see them.",
+    steps: [
+      <><L href="/payslips">Payroll</L> lists your payslips by month. Open one and <strong>Download</strong> the PDF. You&apos;re told when a new one is added.</>,
+      <><L href="/hr-documents">Documents</L> holds your offer letter and other HR papers. You can <strong>Upload a document</strong> yourself (cover letter or ID proof: JPG, PNG, WebP or PDF, up to 10 MB) and remove the ones you uploaded.</>,
+      <><L href="/my-details">My details</L>: your blood group, local and permanent address and up to five family or emergency contacts (at least one). Press <strong>Save details</strong>. The Dashboard reminds you until they&apos;re filled in.</>,
+    ],
+  },
+  {
+    id: "team-hrm", icon: "contact", title: "Who's available and the team directory",
+    intro: "See who's in, on a break, away or off today.",
+    steps: [
+      <><L href="/availability">Who&apos;s available</L> shows everyone (or <strong>My team</strong>) as Available, On break, Away from location, On leave, Checked out or Not checked in. It refreshes every 30 seconds.</>,
+      <><L href="/directory">Team directory</L> lists names, job titles, departments, work emails and managers. Search it or switch between <strong>My team</strong> and <strong>Everyone</strong>.</>,
     ],
   },
 ];
 
 export default async function Guide() {
   const user = await requireUser();
+  const portal = readPortal((await cookies()).get(PORTAL_COOKIE)?.value);
+  const hrm = MODULES.some((m) => m.group === "HRM" && moduleLevel(user.role, m.key) !== "none");
+  // The portal you're in comes first. HRM is only shown to people who can open it.
+  const parts = [{ id: "crm", title: "CRM", sections: SECTIONS }, ...(hrm ? [{ id: "hrm", title: "HRM", sections: HRM_SECTIONS }] : [])];
+  if (portal === "hrm") parts.reverse();
   return (
     <div className="max-w-5xl">
       <div className="mb-5">
         <h1 className="text-xl font-semibold tracking-tight">User guide</h1>
-        <p className="text-ink-2">How to use {APP_NAME}, from first lead to closed deal. You&apos;re signed in as a {roleLabel(user.role)}. {PROVIDED_BY}.</p>
+        <p className="text-ink-2">How to use {APP_NAME}{hrm ? ": the CRM (customers, sales and orders) and the HRM portal (attendance, leave and your HR records)" : ""}. You&apos;re signed in as a {roleLabel(user.role)}. {PROVIDED_BY}.</p>
       </div>
 
-      <Card className="mb-5" title="The sales workflow">
+      {parts[0].id === "crm" && <Card className="mb-5" title="The sales workflow">
         <Flow title="From first contact to closed deal"
           nodes={[{ label: "Capture lead", kind: "start" }, { label: "Spam check" }, { label: "Qualify" }, { label: "Convert" }, { label: "Opportunity" },
             { label: "Product lines & sourcing" }, { label: "Quote" }, { label: "Approval", kind: "check", note: "large deal or discount" }, { label: "Won" },
@@ -305,18 +411,25 @@ export default async function Guide() {
           <span className="rounded bg-warn-soft px-1.5 text-warn">question</span>{" "}
           <span className="rounded bg-[var(--good-soft)] px-1.5 text-good">finish</span>
         </p>
-      </Card>
+      </Card>}
 
       <div className="grid gap-5 lg:grid-cols-[200px_1fr]">
         <nav className="lg:sticky lg:top-20 lg:self-start" aria-label="Guide sections">
-          <ul className="space-y-0.5 text-sm">
-            {SECTIONS.map((s) => (
-              <li key={s.id}><a href={`#${s.id}`} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink"><Icon name={s.icon} size={15} />{s.title}</a></li>
-            ))}
-          </ul>
+          {parts.map((p) => (
+            <div key={p.id} className="mb-3">
+              {parts.length > 1 && <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-3">{p.title}</p>}
+              <ul className="space-y-0.5 text-sm">
+                {p.sections.map((s) => (
+                  <li key={s.id}><a href={`#${s.id}`} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink"><Icon name={s.icon} size={15} />{s.title}</a></li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
         <div className="min-w-0 space-y-5">
-          {SECTIONS.map((s) => (
+          {parts.map((p) => [
+            parts.length > 1 && <h2 key={p.id} id={p.id} className="scroll-mt-20 pt-2 text-lg font-semibold tracking-tight">{p.title === "CRM" ? "CRM: customers, sales and orders" : "HRM: attendance, leave and your records"}</h2>,
+            ...p.sections.map((s) => (
             <section key={s.id} id={s.id} className="scroll-mt-20 rounded-xl border border-line bg-surface p-5">
               <h2 className="flex items-center gap-2 text-base font-semibold">
                 <span className="grid h-7 w-7 place-items-center rounded-md bg-accent-soft text-accent"><Icon name={s.icon} size={15} /></span>{s.title}
@@ -326,7 +439,8 @@ export default async function Guide() {
               {s.flow}
               {s.tip && <p className="mt-3 rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">{s.tip}</p>}
             </section>
-          ))}
+            )),
+          ])}
         </div>
       </div>
     </div>
