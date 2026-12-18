@@ -8,15 +8,36 @@ import { Button } from "../ui";
 export type TrackingEvent = Partial<PingResult> & { at: number; error?: string };
 export const TRACKING_EVENT = "m365-tracking";
 
-/** Current GPS position (fresh, high accuracy). */
+/**
+ * Current position (fresh, high accuracy). The first reading is often rough (on computers it can be a guess from the
+ * internet connection, tens of km off), so it keeps listening for up to 12 seconds and returns the most accurate
+ * reading, or stops early once one is within 50 m.
+ */
 export function getFix(): Promise<{ lat: number; lng: number; accuracy: number }> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) { reject(new Error("This browser can't share its location.")); return; }
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }),
-      (e) => reject(new Error(e.code === 1 ? "Location access is blocked. Allow location for this site and try again."
-        : "Your location isn't available right now. Try again outside or near a window.")),
+    let best: { lat: number; lng: number; accuracy: number } | null = null;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      navigator.geolocation.clearWatch(id);
+      clearTimeout(timer);
+      if (best) resolve(best);
+      else reject(new Error("Your location isn't available right now. Try again outside or near a window."));
+    };
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        const f = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) };
+        if (!best || f.accuracy < best.accuracy) best = f;
+        if (f.accuracy <= 50) finish();
+      },
+      (e) => {
+        if (e.code === 1) { done = true; navigator.geolocation.clearWatch(id); clearTimeout(timer); reject(new Error("Location access is blocked. Allow location for this site and try again.")); }
+        else if (best) finish();
+      },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    const timer = setTimeout(finish, 12000);
   });
 }
 

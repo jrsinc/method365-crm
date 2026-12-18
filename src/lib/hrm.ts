@@ -129,6 +129,10 @@ export function checkPosition(userId: string, lat: number, lng: number, accuracy
   const inside = ranked.find((x) => x.d - slack(accuracy) <= x.l.radius_m);
   if (inside) return { ok: true as const, location: inside.l, distance: Math.round(inside.d) };
   const n = ranked[0];
+  // A reading this rough is a guess (usually from the internet connection), not a real position: say so plainly.
+  if (accuracy > 1000) return { ok: false as const, location: n.l, distance: Math.round(n.d),
+    error: `Your device couldn't find where you are: its location is only accurate to about ${Math.round(accuracy / 1000).toLocaleString("en-US")} km. `
+      + "On a Windows computer turn on Settings → Privacy & security → Location (and let apps and desktop apps use it) and switch Wi-Fi on, then try again. Or check in from your phone." };
   return { ok: false as const, location: n.l, distance: Math.round(n.d),
     error: `Your device puts you about ${Math.round(n.d).toLocaleString("en-US")} m from ${n.l.name}${accuracy ? ` (accurate to about ${Math.round(accuracy).toLocaleString("en-US")} m)` : ""}. You can check in within ${n.l.radius_m} m.`
       + " Computers without GPS often show the wrong place: try your phone, or ask HR to check the location's pin and radius." };
