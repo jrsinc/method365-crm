@@ -9,6 +9,7 @@ import { all, get, newId, run } from "../db";
 import { notify } from "../notify";
 import { canManagePlaybooks, readPlaybookUpload } from "../playbooks";
 import { moduleLevel } from "../roles";
+import { nextNumber } from "../settings";
 
 const go = (path: string, msg: string, ok = false): never => redirect(`${path}?${ok ? "ok" : "msg"}=${encodeURIComponent(msg)}`);
 const s = (fd: FormData, k: string, max: number) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -21,11 +22,11 @@ function tellEveryone(by: SessionUser, title: string, href: string) {
   }
 }
 
-/** HR: add a playbook from an HTML file. */
+/** Super Admin: add a playbook from an HTML file. */
 export async function addPlaybook(fd: FormData) {
   const user = await requireUser();
   const back = "/training";
-  if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only HR can add playbooks.");
+  if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only a Super Admin can add playbooks.");
   const title = s(fd, "title", 150);
   if (!title) go(back, "Give the playbook a title.");
   const { html, name, size, error } = await readPlaybookUpload(fd.get("file"));
@@ -40,11 +41,11 @@ export async function addPlaybook(fd: FormData) {
   go(`/training/${id}`, `${title} added.`, true);
 }
 
-/** HR: change the title / summary, and optionally upload a new copy (which asks everyone to read it again). */
+/** Super Admin: change the title / summary, and optionally upload a new copy (which asks everyone to read it again). */
 export async function updatePlaybook(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/training/${id}`;
-  if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only HR can change playbooks.");
+  if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only a Super Admin can change playbooks.");
   const p = get<{ title: string; summary: string | null; version: number }>("SELECT title, summary, version FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
   if (!p) go("/training", "That playbook no longer exists.");
   const title = s(fd, "title", 150);
@@ -68,11 +69,11 @@ export async function updatePlaybook(id: string, fd: FormData) {
   go(back, hasFile ? `New copy uploaded (version ${p!.version + 1}). Everyone is asked to read it again.` : "Saved.", true);
 }
 
-/** HR: remove a playbook. Needs the password; recorded in the audit trail. */
+/** Super Admin: remove a playbook. Needs the password; recorded in the audit trail. */
 export async function removePlaybook(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/training/${id}`;
-  if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only HR can remove playbooks.");
+  if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only a Super Admin can remove playbooks.");
   const p = get<{ title: string }>("SELECT title FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
   if (!p) go("/training", "That playbook no longer exists.");
   if (!(await confirmEdit(user, fd.get("$confirm_password"), "playbook", id))) go(back, "Not removed: that password isn't right.");
@@ -83,17 +84,49 @@ export async function removePlaybook(id: string, fd: FormData) {
   go("/training", `${p!.title} removed.`, true);
 }
 
-/** Anyone with the module: confirm they've read the current version. */
-export async function confirmPlaybookRead(id: string) {
+/** A comment on a playbook becomes a support ticket for the Super Admins. Returns the ticket number. */
+function commentTicket(user: SessionUser, id: string, title: string, version: number, comment: string) {
+  const ticketId = newId();
+  const number = nextNumber("tickets");
+  run("INSERT INTO tickets (id, number, subject, category, priority, status, page_url, description, created_by) VALUES (?, ?, ?, 'Question', 'Medium', 'New', ?, ?, ?)",
+    ticketId, number, `Playbook comment: ${title}`.slice(0, 200), `/training/${id}`, `${comment}\n\n(Playbook: ${title}, version ${version})`, user.id);
+  for (const a of all<{ id: string }>("SELECT id FROM users WHERE role = 'SUPER_ADMIN' AND active = 1 AND is_system = 0")) {
+    if (a.id !== user.id) notify(a.id, `${user.name} raised ticket ${number}: Playbook comment on ${title}`, `/tickets/${ticketId}`,
+      { heading: "New support ticket", details: `Question · Medium\n\n${comment.slice(0, 1500)}` });
+  }
+  return { ticketId, number };
+}
+
+/** Anyone with the module: tick "read successfully" for the current version, with an optional comment (sent as a support ticket). */
+export async function confirmPlaybookRead(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/training/${id}`;
   if (blocked(user)) go("/training", "Playbook training isn't part of your access role.");
   const p = get<{ title: string; version: number }>("SELECT title, version FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
   if (!p) go("/training", "That playbook no longer exists.");
+  if (fd.get("read_ok") !== "on") go(back, "Tick \"I have read this playbook successfully\" first.");
+  const comment = s(fd, "comment", 2000);
   run(`INSERT INTO hr_playbook_reads (playbook_id, user_id, version, read_at) VALUES (?, ?, ?, datetime('now'))
        ON CONFLICT (playbook_id, user_id) DO UPDATE SET version = excluded.version, read_at = excluded.read_at`, id, user.id, p!.version);
-  await audit(user, "playbook.read", "playbook", id, { title: p!.title, version: p!.version, employee: user.id });
+  const t = comment ? commentTicket(user, id, p!.title, p!.version, comment) : null;
+  await audit(user, "playbook.read", "playbook", id, { title: p!.title, version: p!.version, employee: user.id, ticket: t?.number ?? null });
   revalidatePath("/training");
   revalidatePath("/hrm");
-  go(back, `Thanks. You've confirmed you read ${p!.title}.`, true);
+  revalidatePath("/tickets");
+  go(back, `Thanks. You've confirmed you read ${p!.title}.${t ? ` Your comment was sent to the admin as ticket ${t.number}.` : ""}`, true);
+}
+
+/** Anyone with the module: send a comment or question on a playbook (after reading it too). It becomes a support ticket. */
+export async function commentOnPlaybook(id: string, fd: FormData) {
+  const user = await requireUser();
+  const back = `/training/${id}`;
+  if (blocked(user)) go("/training", "Playbook training isn't part of your access role.");
+  const p = get<{ title: string; version: number }>("SELECT title, version FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
+  if (!p) go("/training", "That playbook no longer exists.");
+  const comment = s(fd, "comment", 2000);
+  if (!comment) go(back, "Write your comment first.");
+  const t = commentTicket(user, id, p!.title, p!.version, comment);
+  await audit(user, "playbook.comment", "playbook", id, { title: p!.title, version: p!.version, employee: user.id, ticket: t.number });
+  revalidatePath("/tickets");
+  go(back, `Comment sent to the admin as ticket ${t.number}. You'll see replies under Support tickets.`, true);
 }

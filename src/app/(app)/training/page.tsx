@@ -10,7 +10,7 @@ export const metadata = { title: "Playbook training" };
 
 const TONE = { Read: "green", "To read": "amber", "Updated: read again": "amber" } as const;
 
-/** Playbook training: the company playbooks to read, with each person's progress. HR adds playbooks and sees who has read them. */
+/** Playbook training: the company playbooks to read, with each person's progress. A Super Admin adds playbooks and sees who has read them. */
 export default async function TrainingPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const user = await requireModule("training");

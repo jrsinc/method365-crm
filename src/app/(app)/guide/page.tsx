@@ -381,8 +381,8 @@ const HRM_SECTIONS: Section[] = [
     intro: "Company playbooks everyone needs to read, such as how we move a kit from supplier to patient.",
     steps: [
       <><L href="/training">Playbook training</L> lists each playbook with <strong>To read</strong> or <strong>Read</strong>. The Dashboard reminds you while one is waiting.</>,
-      <>Open a playbook and read it in the page, using its own links and search. <strong>Open full screen</strong> shows it on its own tab.</>,
-      <>When you&apos;ve read it all, press <strong>I&apos;ve read and understood this playbook</strong>. HR can see who has read it.</>,
+      <>Open a playbook and read it in the page, using its own links and search. <strong>Open full screen</strong> shows it on the whole screen; <strong>Back to HRM</strong> (bottom left) brings you back.</>,
+      <>When you&apos;ve read it all, tick <strong>I have read this playbook successfully</strong>, add a comment if you have a question, and press <strong>Confirm I&apos;ve read it</strong>. A green tick shows it&apos;s done. Comments go to the admin as a support ticket, and you can send more later.</>,
       <>If a playbook is updated it shows <strong>Updated: read again</strong>. Read it and confirm again.</>,
     ],
   },

@@ -1,17 +1,16 @@
 import "server-only";
 import { all, get } from "./db";
 import type { SessionUser } from "./auth/session";
-import { isHr } from "./hrm";
 
 /**
- * Playbook training. HR uploads a playbook as one self-contained HTML page; everyone with the module reads it
+ * Playbook training. A Super Admin uploads a playbook as one self-contained HTML page; everyone with the module reads it
  * inside the HRM and confirms they've read it. Uploading a new copy raises the version, so people confirm again.
  * The page is shown in a sandboxed frame (its own scripts run, but it can't touch the HRM or the sign-in).
  */
 export const MAX_PLAYBOOK_BYTES = 5 * 1024 * 1024;
 
-/** HR (and Super Admin) add, replace and remove playbooks and see who has read them. */
-export const canManagePlaybooks = (user: SessionUser) => isHr(user.role);
+/** Only a Super Admin adds, replaces and removes playbooks and sees who has read them. */
+export const canManagePlaybooks = (user: SessionUser) => user.role === "SUPER_ADMIN";
 
 export type Playbook = {
   id: string; title: string; summary: string | null; size: number; version: number; file_name: string | null;
