@@ -543,6 +543,18 @@ CREATE INDEX IF NOT EXISTS idx_hr_docs_owner ON hr_documents(owner_id);
 CREATE INDEX IF NOT EXISTS idx_hr_ts_date ON hr_timesheets(date, status);
 CREATE INDEX IF NOT EXISTS idx_hr_exp_owner ON hr_expenses(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_hr_pay_owner ON hr_payslips(owner_id, month);
+-- Playbook training: HR uploads a playbook (a self-contained HTML page); employees read it and confirm.
+-- A new upload raises the version, so everyone is asked to read it again.
+CREATE TABLE IF NOT EXISTS hr_playbooks (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, summary TEXT, html TEXT NOT NULL, size INTEGER NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1, file_name TEXT, created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  updated_by TEXT REFERENCES users(id) ON DELETE SET NULL, deactivated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS hr_playbook_reads (
+  playbook_id TEXT NOT NULL REFERENCES hr_playbooks(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version INTEGER NOT NULL, read_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (playbook_id, user_id)
+);
 INSERT OR IGNORE INTO numbering (entity, prefix, next_number, padding) VALUES ('expenses', 'EXP-', 1, 5);
 -- Assets: the inventory, who holds what (with receipt confirmation), requests and damage tickets.
 CREATE TABLE IF NOT EXISTS hr_assets (

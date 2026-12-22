@@ -21,8 +21,9 @@ const MODULE_SQL = `CASE
   WHEN a.entity IN ('employees', 'departments', 'personal-details', 'users') THEN 'Employees'
   WHEN a.entity = 'work-locations' THEN 'Locations'
   WHEN a.entity = 'face-id' THEN 'Face ID'
+  WHEN a.entity = 'playbook' THEN 'Training'
 END`;
-export const AUDIT_MODULES = ["Sign-in", "Attendance", "Leave", "Timesheets", "Payroll", "Expenses", "Documents", "Assets", "Employees", "Locations", "Face ID"];
+export const AUDIT_MODULES = ["Sign-in", "Attendance", "Leave", "Timesheets", "Payroll", "Expenses", "Documents", "Assets", "Employees", "Locations", "Face ID", "Training"];
 
 /** Older entries (before these columns existed) fall back to the employee named in the detail, or the user who acted. */
 const SUBJECT_SQL = `COALESCE(a.subject_id, CASE WHEN json_valid(a.detail) THEN json_extract(a.detail, '$.employee') END, NULLIF(a.user_id, ''))`;

@@ -14,7 +14,7 @@ export const PORTAL_NAME: Record<Portal, string> = { crm: "CRM", hrm: "HRM" };
 /** HRM pages. */
 export const HRM_PATHS = ["/hrm", "/departments", "/leave-requests", "/holidays", "/attendance", "/work-locations", "/check-in-locations",
   "/availability", "/team-calendar", "/directory", "/my-details", "/face-id", "/timesheets", "/payslips", "/hr-documents", "/expenses", "/leave-policy",
-  "/assets", "/asset-requests", "/asset-tickets", "/audit-trail", "/projects"];
+  "/assets", "/asset-requests", "/asset-tickets", "/audit-trail", "/projects", "/training"];
 
 /** Pages both portals use: they keep whichever portal you came from. */
 export const SHARED_PATHS = [

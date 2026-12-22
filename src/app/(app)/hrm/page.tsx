@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { all, get } from "@/lib/db";
 import { hrAdmin, TEAM_SQL } from "@/lib/records";
 import { moduleLevel } from "@/lib/roles";
+import { unreadPlaybooks } from "@/lib/playbooks";
 import { AVAILABILITY, availability, faceEnrolled, hasReports, hrNow, myLeave, myTeamIds, openAttendance, openBreak, wfhOn } from "@/lib/hrm";
 import { HRM } from "@/lib/hrm-config";
 import { appliesSql, userCountry } from "@/lib/holidays";
@@ -87,6 +88,7 @@ export default async function HrmHome() {
   const assetReqs = manager && can("assets") ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_asset_requests WHERE status = 'Pending' AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
   const assetReqsLate = manager && can("assets") ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_asset_requests WHERE status = 'Pending' AND escalated_at IS NOT NULL AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
   const assetTickets = manager && can("assets") ? get<{ n: number }>(`SELECT COUNT(*) n FROM hr_asset_tickets WHERE status IN ('Open', 'In progress') AND owner_id <> ?${teamFilter}`, ...teamParams)!.n : 0;
+  const toRead = can("training") ? unreadPlaybooks(user.id).length : 0;
   const toReceive = can("assets") ? get<{ n: number }>("SELECT COUNT(*) n FROM hr_asset_assignments g JOIN hr_assets a ON a.id = g.asset_id WHERE g.user_id = ? AND g.returned_at IS NULL AND g.status <> 'Received' AND a.holder_id = g.user_id", user.id)!.n : 0;
   const myTimesheet = get<{ id: string; status: string; total_hours: number }>("SELECT id, status, total_hours FROM hr_timesheets WHERE owner_id = ? AND date = ?", user.id, day);
   const alerts = manager ? all<{ id: number; title: string; href: string | null; created_at: string }>(
@@ -111,10 +113,11 @@ export default async function HrmHome() {
       </div>
 
       {/* reminders */}
-      {(HRM.faceRequired && !punch.enrolled) || !personalDone || toReceive > 0 ? (
+      {(HRM.faceRequired && !punch.enrolled) || !personalDone || toReceive > 0 || toRead > 0 ? (
         <div className="space-y-2">
           {HRM.faceRequired && !punch.enrolled && <Notice tone="amber">Enrol your Face ID before your first check-in. <Link href="/face-id" className="font-medium underline">Enrol now</Link></Notice>}
           {toReceive > 0 && <Notice tone="amber">{toReceive === 1 ? "An asset assigned to you is" : `${toReceive} assets assigned to you are`} waiting for you to confirm receipt. <Link href="/assets" className="font-medium underline">Confirm now</Link></Notice>}
+          {toRead > 0 && <Notice tone="amber">{toRead === 1 ? "A company playbook is" : `${toRead} company playbooks are`} waiting for you to read. <Link href="/training" className="font-medium underline">Read now</Link></Notice>}
           {!personalDone && <Notice tone="amber">Your personal and emergency details aren&apos;t complete. <Link href="/my-details" className="font-medium underline">Add them</Link></Notice>}
         </div>
       ) : null}

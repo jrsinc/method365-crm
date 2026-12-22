@@ -71,6 +71,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
         { href: "/hr-documents", label: "Documents", icon: "folder" },
         { href: "/expenses", label: "Expenses", icon: "quote" },
         { href: "/assets", label: "Assets", icon: "box", match: ["/assets", "/asset-requests", "/asset-tickets"] },
+        { href: "/training", label: "Playbook training", icon: "check" },
         { href: "/my-details", label: "My details", icon: "file" },
         { href: "/face-id", label: "Face ID", icon: "shield" },
       ],
