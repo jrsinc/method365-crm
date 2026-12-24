@@ -670,6 +670,9 @@ function migrate(db: DatabaseSync) {
   const hlc = cols("hr_leave");
   for (const [c, t] of [["home_address", "TEXT"], ["home_lat", "REAL"], ["home_lng", "REAL"]]) if (!hlc.includes(c)) db.exec(`ALTER TABLE hr_leave ADD COLUMN ${c} ${t}`);
   if (!cols("hr_attendance").includes("wfh_leave_id")) db.exec("ALTER TABLE hr_attendance ADD COLUMN wfh_leave_id TEXT");
+  // Check in anywhere (set by a Super Admin). The work location is kept: it still gives the person's country and holidays.
+  if (!cols("hr_employees").includes("checkin_anywhere")) db.exec("ALTER TABLE hr_employees ADD COLUMN checkin_anywhere INTEGER NOT NULL DEFAULT 0");
+  if (!cols("hr_attendance").includes("anywhere")) db.exec("ALTER TABLE hr_attendance ADD COLUMN anywhere INTEGER NOT NULL DEFAULT 0");
   if (!cols("hr_employees").includes("location_id")) db.exec("ALTER TABLE hr_employees ADD COLUMN location_id TEXT REFERENCES hr_locations(id) ON DELETE SET NULL");
   // Super Admins can deactivate a record (hidden from lists and pickers, kept, can be reactivated) or delete it
   // (removed, with a copy and the reason kept in deleted_records).

@@ -289,7 +289,7 @@ const HRM_SECTIONS: Section[] = [
     intro: "Check in on the HRM Dashboard when you start, and check out when you finish.",
     steps: [
       <>First enrol your face once on <L href="/face-id">Face ID</L>: <strong>Enrol my Face ID</strong> takes five pictures. Sit in good light, alone, and move your head a little between them. To enrol again, ask your manager or HR to reset it.</>,
-      <>On the <L href="/hrm">Dashboard</L>, under <strong>My day</strong>, press <strong>Check in</strong>. Allow the browser to use your location and camera. You must be inside your work location&apos;s area, and your face must match. You can check in once a day; your manager is told.</>,
+      <>On the <L href="/hrm">Dashboard</L>, under <strong>My day</strong>, press <strong>Check in</strong>. Allow the browser to use your location and camera. You must be inside your work location&apos;s area (unless the Dashboard says you can check in from anywhere), and your face must match. You can check in once a day; your manager is told.</>,
       <>Use your <strong>phone</strong> if you can. Computers without GPS often guess the location wrongly and the check-in is refused.</>,
       <>Breaks: <strong>Lunch break</strong> (once a day, 60 minutes) or <strong>Short break</strong> (15 minutes), then <strong>End break</strong>. If a break runs over, the timer turns red and your manager is told.</>,
       <>While you&apos;re checked in, your location is checked once a minute. If you leave the work location, you see &ldquo;Your manager has been told.&rdquo; If no location arrives for 15 minutes, your manager gets a &ldquo;Tracking lost&rdquo; alert. Keep the HRM page open on your phone or computer. Breaks pause these alerts.</>,
@@ -308,7 +308,7 @@ const HRM_SECTIONS: Section[] = [
     id: "leave", icon: "calendar", title: "Leave and holidays",
     intro: "Ask for time off and see who's away.",
     steps: [
-      <>Click <strong>Apply for leave</strong> on the Dashboard or <L href="/leave-requests/new">New leave request</L>. Choose Paid, Sick, Casual or Unpaid leave, the From and To dates and a reason. Working days are counted for you (weekdays, not holidays). A <strong>Half day</strong> has the same From and To date and counts as 0.5.</>,
+      <>Click <strong>Apply for leave</strong> on the Dashboard or <L href="/leave-requests/new">New leave request</L>. Choose Paid, Sick, Casual or Unpaid leave, the From and To dates and a reason. Working days are counted for you, without holidays: Monday to Saturday in India (Sunday off), Monday to Friday elsewhere. A <strong>Half day</strong> has the same From and To date and counts as 0.5.</>,
       <>The card at the top of <L href="/leave-requests">Leave</L> shows your paid leave available, how much you&apos;ve built up and used, what&apos;s waiting for approval and your sick leave left. <L href="/leave-policy">Read the full leave policy</L> for the rules.</>,
       <>A request can&apos;t overlap another one, and paid leave can&apos;t go over what you&apos;ve built up.</>,
       <>Your manager (or HR) approves or rejects it, and you&apos;re told either way. Changing the dates of approved leave sends it back for approval.</>,

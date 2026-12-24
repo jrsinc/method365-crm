@@ -49,6 +49,10 @@ export const TICKET_SEVERITIES = ["Low", "Medium", "High"];
 export const TICKET_STATUS_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Open: "red", "In progress": "amber", Resolved: "green", Closed: "gray" };
 export const SEVERITY_TONE: Record<string, "blue" | "green" | "red" | "amber" | "gray"> = { Low: "gray", Medium: "amber", High: "red" };
 
+/** Check-in location choice "Anywhere": no work location needed (Super Admin only). */
+export const ANYWHERE = "anywhere";
+export const ANYWHERE_LABEL = "Anywhere (home, travel, any place)";
+
 /** Countries with their own holidays. Each work location has one; each holiday is for one, or for all countries. */
 export const COUNTRIES = ["USA", "India"];
 export const ALL_COUNTRIES = "All countries";

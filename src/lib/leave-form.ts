@@ -14,7 +14,7 @@ export const WFH_NEW_HREF = "/leave-requests/new?wfh=1";
 export function leaveFormFields(fields: Field[], wfh: boolean): Field[] {
   if (wfh) return fields.filter((f) => f.name !== "leave_type").map((f) =>
     f.name === "half_day" ? { ...f, help: "Half a day at home: From and To are the same day." }
-      : f.name === "days" ? { ...f, label: "Days at home", help: "Left blank, it's counted for you: weekdays from From to To, not counting holidays." }
+      : f.name === "days" ? { ...f, label: "Days at home", help: "Left blank, it's counted for you: working days from From to To (Monday to Saturday in India, Monday to Friday elsewhere), not counting holidays." }
       : f.name === "reason" ? { ...f, label: "Reason / work plan" }
       : f);
   return fields.filter((f) => !HOME_FIELDS.includes(f.name))

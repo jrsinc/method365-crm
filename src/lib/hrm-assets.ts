@@ -1,6 +1,6 @@
 import "server-only";
 import { all, get } from "./db";
-import { holidayDates, userCountry } from "./holidays";
+import { holidayDates, isWeeklyOff, userCountry } from "./holidays";
 import type { SessionUser } from "./auth/session";
 import { hasReports, isHr } from "./hrm";
 import { inMyTeam, TEAM_SQL } from "./records";
@@ -20,15 +20,15 @@ export const canDecideFor = (user: SessionUser, ownerId: string) => ownerId !== 
 export const normModel = (s: string | null | undefined) => String(s ?? "").toLowerCase().replace(/[\s\-‐‑–—]+/g, "");
 
 /**
- * Calendar days from `day` (YYYY-MM-DD) to the end of `n` working days, skipping Saturdays, Sundays and
- * company holidays. A request made on Friday with n = 2 is due on Tuesday (4 days later).
+ * Calendar days from `day` (YYYY-MM-DD) to the end of `n` working days, skipping the country's weekly
+ * days off and holidays. A USA request made on Friday with n = 2 is due on Tuesday (4 days later).
  */
-export function workingDaysAhead(day: string, n: number, holidays: Set<string>) {
+export function workingDaysAhead(day: string, n: number, holidays: Set<string>, country: string | null = null) {
   let t = Date.parse(`${day}T00:00:00Z`), counted = 0, days = 0;
   while (counted < n) {
     t += 86_400_000; days++;
-    const d = new Date(t), iso = d.toISOString().slice(0, 10), wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6 && !holidays.has(iso)) counted++;
+    const iso = new Date(t).toISOString().slice(0, 10);
+    if (!isWeeklyOff(iso, country) && !holidays.has(iso)) counted++;
   }
   return days;
 }

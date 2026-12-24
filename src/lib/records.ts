@@ -13,7 +13,7 @@ import { countryName } from "./geo";
 import { DISCOUNT_GATED, discountBlockMessage, discountNeedsApproval } from "./discounts";
 import { days as leaveDays, paidAllowance } from "./leave-policy";
 import { notify } from "./notify";
-import { countryFromAddress, holidayDates, userCountry } from "./holidays";
+import { countryFromAddress, holidayDates, userCountry, isWeeklyOff } from "./holidays";
 import { companyDeliverTo, customerDetailIn, supplierDetailIn } from "./privacy";
 import { WFH } from "./config";
 
@@ -439,14 +439,15 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const HHMM = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
 const minutes = (t: string) => { const m = HHMM.exec(t)!; return Number(m[1]) * 60 + Number(m[2]); };
 
-/** Weekdays from start to end (inclusive), not counting the holidays of the person's country (their work location). */
+/** Working days from start to end (inclusive): not the weekly days off or holidays of the person's country (their work location). */
 export function workingDays(start: string, end: string, ownerId?: string | null) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return null;
-  const off = holidayDates(userCountry(ownerId), start, end);
+  const country = userCountry(ownerId);
+  const off = holidayDates(country, start, end);
   let n = 0;
   for (let d = new Date(`${start}T00:00:00Z`); d.toISOString().slice(0, 10) <= end && n < 400; d.setUTCDate(d.getUTCDate() + 1)) {
-    const day = d.getUTCDay();
-    if (day !== 0 && day !== 6 && !off.has(d.toISOString().slice(0, 10))) n++;
+    const day = d.toISOString().slice(0, 10);
+    if (!isWeeklyOff(day, country) && !off.has(day)) n++;
   }
   return n;
 }
@@ -470,7 +471,7 @@ function hrmRules(def: ResourceDef, user: SessionUser, data: Record<string, stri
     const halfChanged = !!before && "half_day" in data && Number(data.half_day) !== Number(before.half_day ?? 0);
     if (halfDay) data.days = start === end && workingDays(start, end, owner) ? 0.5 : 0;
     else if ((!before && data.days == null) || (daysGiven && data.days == null) || halfChanged || (datesChanged && (daysGiven ? data.days : before!.days) === before!.days)) data.days = workingDays(start, end, owner);
-    if (!errors.end_date && start && end && data.days === 0) errors.end_date = "These dates are all weekends or holidays, so no leave is needed.";
+    if (!errors.end_date && start && end && data.days === 0) errors.end_date = "These dates are all days off or holidays, so no leave is needed.";
     if (!approver) {
       if ("decision_note" in data) data.decision_note = (before?.decision_note as string) ?? null;
       if (!before) data.status = "Pending";

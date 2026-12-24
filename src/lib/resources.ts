@@ -708,7 +708,7 @@ export const RESOURCES: Record<ResourceKey, ResourceDef> = {
       { name: "home_address", label: "Home address", type: "textarea", full: true, help: "Work from home only: where you'll work from. On these days you can check in at this pin." },
       { name: "home_lat", label: "Home latitude", type: "text", help: "Filled in from the address or the map." },
       { name: "home_lng", label: "Home longitude", type: "text", help: "Filled in from the address or the map." },
-      { name: "days", label: "Working days", type: "number", list: true, help: "Left blank, it's counted for you: weekdays from From to To, not counting holidays." },
+      { name: "days", label: "Working days", type: "number", list: true, help: "Left blank, it's counted for you: working days from From to To (Monday to Saturday in India, Monday to Friday elsewhere), not counting holidays." },
       { name: "status", label: "Status", type: "select", options: LEAVE_STATUSES, default: "Pending", required: true, list: true, filter: true, help: "Their manager (Organogram) or HR approves or rejects it." },
       { name: "reason", label: "Reason", type: "textarea", full: true },
       { name: "decided_by", label: "Approved / rejected by", type: "user", readOnly: true },

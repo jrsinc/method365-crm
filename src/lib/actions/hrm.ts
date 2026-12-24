@@ -8,7 +8,7 @@ import { audit } from "../audit";
 import { all, get, newId, now, run, tx } from "../db";
 import { BREAK_LABEL, HRM } from "../hrm-config";
 import {
-  HOME_PREFIX, alertManagers, awayState, canSeePersonal, checkPosition, distanceM, faceDistance, hrNow, isHr, minutesSince,
+  HOME_PREFIX, OTHER_PLACE, alertManagers, awayState, canCheckInAnywhere, canSeePersonal, checkPosition, distanceM, faceDistance, hrNow, isHr, minutesSince,
   openAttendance, openBreak, validDescriptor,
 } from "../hrm";
 import { moduleLevel } from "../roles";
@@ -29,9 +29,9 @@ function photoBytes(dataUrl: string | null | undefined) {
 }
 
 /** Location and face checks shared by check-in and check-out. */
-async function verify(user: SessionUser, input: PunchInput, what: "check in" | "check out") {
+async function verify(user: SessionUser, input: PunchInput, what: "check in" | "check out", anywhere: boolean) {
   if (!validFix(input)) return { error: "Your location isn't available. Allow location access and try again." };
-  const pos = checkPosition(user.id, input.lat, input.lng, input.accuracy);
+  const pos = checkPosition(user.id, input.lat, input.lng, input.accuracy, anywhere);
   if (!pos.ok) {
     await audit(user, `attendance.${what === "check in" ? "checkin" : "checkout"}.denied`, "attendance", null, {
       reason: "location", distance_m: pos.distance ?? null, accuracy_m: Math.round(input.accuracy),
@@ -40,25 +40,27 @@ async function verify(user: SessionUser, input: PunchInput, what: "check in" | "
     });
     return { error: pos.error };
   }
+  const place = pos.location?.name ?? OTHER_PLACE;
   if (HRM.faceRequired) {
     if (!validDescriptor(input.descriptor)) return { error: "No face was found. Look at the camera and try again." };
     const d = faceDistance(user.id, input.descriptor);
     if (d == null) return { error: "Enrol your Face ID first (Face ID page)." };
     if (d > HRM.faceThreshold) {
       await audit(user, "attendance.face.failed", "attendance", null, { action: what, distance: Math.round(d * 1000) / 1000 });
-      alertManagers(user.id, `Face check failed: ${user.name} tried to ${what} at ${pos.location.name}`, "/attendance", "A face check failed");
+      alertManagers(user.id, `Face check failed: ${user.name} tried to ${what} at ${place}`, "/attendance", "A face check failed");
       return { error: "Your face didn't match your Face ID, so this wasn't recorded. Try again in good light; your manager has been told." };
     }
     if (!photoBytes(input.photo)) return { error: "The camera snapshot is missing. Try again." };
   }
-  return { location: pos.location, distance: pos.distance };
+  return { location: pos.location, place, distance: pos.distance };
 }
 
 export async function punchIn(input: PunchInput): Promise<PunchResult> {
   const user = await requireUser();
   if (!canLog(user)) return { ok: false, error: "Attendance isn't part of your access role." };
   if (openAttendance(user.id)) return { ok: false, error: "You're already checked in." };
-  const v = await verify(user, input, "check in");
+  const anywhere = canCheckInAnywhere(user.id);
+  const v = await verify(user, input, "check in", anywhere);
   if ("error" in v) return { ok: false, error: v.error };
   const { day, time } = hrNow();
   const existing = get<{ id: string; check_out: string | null }>("SELECT id, check_out FROM hr_attendance WHERE owner_id = ? AND date = ? AND deactivated_at IS NULL", user.id, day);
@@ -66,25 +68,27 @@ export async function punchIn(input: PunchInput): Promise<PunchResult> {
   const id = existing?.id ?? newId();
   const at = now();
   // At home on an approved work-from-home day: no work location; the entry points to the request and is marked Remote.
-  const home = v.location.id.startsWith(HOME_PREFIX);
-  const locId = home ? null : v.location.id, wfhId = home ? v.location.id.slice(HOME_PREFIX.length) : null;
-  const status = home ? "Remote" : "Present";
+  // Someone who may check in anywhere and isn't at a work location has neither, and is Remote too.
+  const at_ = v.location?.id ?? null;
+  const home = !!at_?.startsWith(HOME_PREFIX);
+  const locId = home ? null : at_, wfhId = home ? at_!.slice(HOME_PREFIX.length) : null;
+  const status = locId ? "Present" : "Remote";
   tx(() => {
     if (existing) {
-      run(`UPDATE hr_attendance SET check_in = ?, check_in_at = ?, location_id = ?, wfh_leave_id = ?, in_lat = ?, in_lng = ?, in_accuracy = ?, status = ?,
+      run(`UPDATE hr_attendance SET check_in = ?, check_in_at = ?, location_id = ?, wfh_leave_id = ?, in_lat = ?, in_lng = ?, in_accuracy = ?, status = ?, anywhere = ?,
              last_ping_at = ?, away = 0, tracking_lost = 0, updated_at = datetime('now') WHERE id = ?`,
-        time, at, locId, wfhId, input.lat, input.lng, input.accuracy, status, at, id);
+        time, at, locId, wfhId, input.lat, input.lng, input.accuracy, status, anywhere ? 1 : 0, at, id);
     } else {
-      run(`INSERT INTO hr_attendance (id, owner_id, date, check_in, check_in_at, location_id, wfh_leave_id, in_lat, in_lng, in_accuracy, status, last_ping_at, created_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, user.id, day, time, at, locId, wfhId, input.lat, input.lng, input.accuracy, status, at, user.id);
+      run(`INSERT INTO hr_attendance (id, owner_id, date, check_in, check_in_at, location_id, wfh_leave_id, in_lat, in_lng, in_accuracy, status, anywhere, last_ping_at, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, user.id, day, time, at, locId, wfhId, input.lat, input.lng, input.accuracy, status, anywhere ? 1 : 0, at, user.id);
     }
     const photo = photoBytes(input.photo);
     if (photo) run("INSERT INTO hr_photos (id, attendance_id, kind, data) VALUES (?, ?, 'in', ?)", newId(), id, photo);
     run("INSERT INTO hr_location_events (attendance_id, kind, lat, lng, accuracy, distance_m, note) VALUES (?, 'checkin', ?, ?, ?, ?, ?)",
-      id, input.lat, input.lng, input.accuracy, v.distance, v.location.name);
+      id, input.lat, input.lng, input.accuracy, v.distance, v.place);
   });
-  await audit(user, "attendance.checkin", "attendance", id, { location: v.location.name, time, face: HRM.faceRequired });
-  alertManagers(user.id, `${user.name} checked in at ${v.location.name} (${time})`, `/attendance/${id}`, "Check-in", undefined, false);
+  await audit(user, "attendance.checkin", "attendance", id, { location: v.place, time, face: HRM.faceRequired });
+  alertManagers(user.id, `${user.name} checked in at ${v.place} (${time})`, `/attendance/${id}`, "Check-in", undefined, false);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -107,7 +111,7 @@ export async function punchOut(input: PunchInput): Promise<PunchResult> {
   if (!open) return { ok: false, error: "You aren't checked in." };
   const update = String(input.update ?? "").trim();
   if (update.length < 10) return { ok: false, error: "Write what you did today (at least 10 characters)." };
-  const v = await verify(user, input, "check out");
+  const v = await verify(user, input, "check out", !!open.anywhere || canCheckInAnywhere(user.id));
   if ("error" in v) return { ok: false, error: v.error };
   const { time } = hrNow();
   const at = now();
@@ -122,10 +126,10 @@ export async function punchOut(input: PunchInput): Promise<PunchResult> {
     const photo = photoBytes(input.photo);
     if (photo) run("INSERT INTO hr_photos (id, attendance_id, kind, data) VALUES (?, ?, 'out', ?)", newId(), open.id, photo);
     run("INSERT INTO hr_location_events (attendance_id, kind, lat, lng, accuracy, distance_m, note) VALUES (?, 'checkout', ?, ?, ?, ?, ?)",
-      open.id, input.lat, input.lng, input.accuracy, v.distance, v.location.name);
+      open.id, input.lat, input.lng, input.accuracy, v.distance, v.place);
   });
   const row = get<{ net_hours: number; break_minutes: number }>("SELECT net_hours, break_minutes FROM hr_attendance WHERE id = ?", open.id)!;
-  await audit(user, "attendance.checkout", "attendance", open.id, { location: v.location.name, time, net_hours: row.net_hours });
+  await audit(user, "attendance.checkout", "attendance", open.id, { location: v.place, time, net_hours: row.net_hours });
   alertManagers(user.id, `${user.name} checked out (${row.net_hours} h net, ${row.break_minutes} min break)`, `/attendance/${open.id}`,
     "Check-out and daily update", `What ${user.name.split(/\s+/)[0]} did today:\n\n${update.slice(0, 1500)}`, false);
   revalidatePath("/", "layout");
@@ -172,7 +176,10 @@ export async function ping(fix: Fix): Promise<PingResult> {
   const at = now();
   const wasLost = !!open.tracking_lost;
   run("UPDATE hr_attendance SET last_ping_at = ?, tracking_lost = 0 WHERE id = ?", at, open.id);
-  const loc = open.location_id ? get<{ name: string; latitude: number; longitude: number; radius_m: number }>(
+  // Someone who may be anywhere is never "away": the location is still recorded, without alerts.
+  const anywhere = !!open.anywhere || canCheckInAnywhere(user.id);
+  if (anywhere && open.away) run("UPDATE hr_attendance SET away = 0 WHERE id = ?", open.id);
+  const loc = anywhere ? null : open.location_id ? get<{ name: string; latitude: number; longitude: number; radius_m: number }>(
     "SELECT name, latitude, longitude, radius_m FROM hr_locations WHERE id = ?", open.location_id)
     : open.wfh_leave_id ? get<{ name: string; latitude: number; longitude: number; radius_m: number }>(
       "SELECT 'Home' name, home_lat latitude, home_lng longitude, ? radius_m FROM hr_leave WHERE id = ? AND home_lat IS NOT NULL", HRM.homeRadiusM, open.wfh_leave_id) ?? null
@@ -187,7 +194,7 @@ export async function ping(fix: Fix): Promise<PingResult> {
   if (brk || !loc || dist == null || fix.accuracy > 250) {
     run("INSERT INTO hr_location_events (attendance_id, kind, lat, lng, accuracy, distance_m, note) VALUES (?, 'ping', ?, ?, ?, ?, ?)",
       open.id, fix.lat, fix.lng, fix.accuracy, dist, brk ? "On a break" : fix.accuracy > 250 ? "Low accuracy" : null);
-    return { tracking: true, onBreak: !!brk, away: !!open.away, distance: dist ?? undefined, location: loc?.name };
+    return { tracking: true, onBreak: !!brk, away: !anywhere && !!open.away, distance: dist ?? undefined, location: loc?.name };
   }
   const away = awayState(!!open.away, dist, loc.radius_m, fix.accuracy);
   if (away !== !!open.away) {

@@ -11,6 +11,11 @@ import { ALL_COUNTRIES } from "./hrm-config";
 export { ALL_COUNTRIES, COUNTRIES, HOLIDAY_COUNTRY_OPTIONS } from "./hrm-config";
 export const COUNTRY_CODE: Record<string, string> = { USA: "US", India: "IN" };
 
+/** Weekly days off by country (0 = Sunday, 6 = Saturday): India works Monday to Saturday; everyone else Monday to Friday. */
+export const weeklyOff = (country: string | null | undefined): number[] => (country === "India" ? [0] : [0, 6]);
+/** Is this date (YYYY-MM-DD) a weekly day off in that country? Holidays are separate. */
+export const isWeeklyOff = (day: string, country: string | null | undefined) => weeklyOff(country).includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+
 /** Works out the country from an address: India, or the USA (by name or a US state and ZIP code). */
 export function countryFromAddress(address: string | null | undefined): string | null {
   const a = String(address ?? "");

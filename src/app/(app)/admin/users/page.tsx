@@ -13,7 +13,7 @@ export default async function Users({ searchParams }: { searchParams?: Promise<S
   const sp = (await searchParams) ?? {};
   // Also shown inside Settings → Users: come back there after saving a location.
   const here = str(sp, "tab") === "users" ? "/settings?tab=users" : "/admin/users";
-  await requirePerm("admin");
+  const user = await requirePerm("admin");
   const locations = activeWorkLocations();
   const placed = checkInLocations();
   const users = all<{ id: string; name: string; email: string; role: string; active: number; two_factor: number; last_login_at: string | null; avatar_color: string; locked_until: string | null }>(
@@ -48,7 +48,7 @@ export default async function Users({ searchParams }: { searchParams?: Promise<S
                   <td className="px-3 py-2">{u.two_factor ? "On" : "Off"}</td>
                   <td className="px-3 py-2 text-ink-2">{u.last_login_at ? relative(u.last_login_at) : "Never"}</td>
                   <td className="px-3 py-1.5">
-                    {u.active ? <LocationAssign userId={u.id} name={u.name} current={placed.get(u.id) ?? null} locations={locations} returnTo={here} /> : <span className="text-ink-3">—</span>}
+                    {u.active ? <LocationAssign userId={u.id} name={u.name} current={placed.get(u.id) ?? null} locations={locations} returnTo={here} canAnywhere={user.role === "SUPER_ADMIN"} /> : <span className="text-ink-3">—</span>}
                   </td>
                 </tr>
               ))}

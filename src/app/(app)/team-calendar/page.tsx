@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth/dal";
 import { all } from "@/lib/db";
 import { hrNow, isHr, myTeamIds } from "@/lib/hrm";
 import { TEAM_SQL } from "@/lib/records";
-import { ALL_COUNTRIES, COUNTRY_CODE, appliesTo, userCountries, userCountry } from "@/lib/holidays";
+import { ALL_COUNTRIES, COUNTRY_CODE, appliesTo, userCountries, userCountry, isWeeklyOff } from "@/lib/holidays";
 import { str, type SP } from "@/lib/page-helpers";
 import { Card, LinkButton, PageHeader, cx } from "@/components/ui";
 
@@ -62,14 +62,15 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
   const cells: (string | null)[] = [...Array(lead).fill(null)];
   for (let d = 1; d <= last.getUTCDate(); d++) cells.push(iso(new Date(Date.UTC(y, mo - 1, d))));
   while (cells.length % 7) cells.push(null);
-  const isWeekend = (c: string) => { const w = new Date(`${c}T00:00:00Z`).getUTCDay(); return w === 0 || w === 6; };
-  // Nobody is "on leave" on their own country's holiday.
-  const onDay = (c: string) => leave.filter((l) => l.start_date <= c && l.end_date >= c && !holidayFor(c, countries.get(l.owner_id) ?? null));
+  // Days off are your own country's: Sunday in India, Saturday and Sunday elsewhere.
+  const isWeekend = (c: string) => isWeeklyOff(c, mine);
+  // Nobody is "on leave" on their own country's holiday or weekly day off.
+  const onDay = (c: string) => leave.filter((l) => l.start_date <= c && l.end_date >= c && !holidayFor(c, countries.get(l.owner_id) ?? null) && !isWeeklyOff(c, countries.get(l.owner_id)));
   const types = [...new Set([...Object.keys(LEAVE_STYLE), ...leave.map((l) => l.leave_type)])];
   const days = cells.filter((c): c is string => !!c);
   const working = days.filter((c) => !isWeekend(c) && !holidays.has(c)).length;
   // Working from home isn't time off: it shows on the calendar but doesn't count as away.
-  const offToday = day.startsWith(m) && !isWeekend(day) ? onDay(day).filter((l) => l.leave_type !== "Work from home") : [];
+  const offToday = day.startsWith(m) ? onDay(day).filter((l) => l.leave_type !== "Work from home") : [];
   const people = new Set(leave.filter((l) => l.leave_type !== "Work from home").map((l) => l.owner_id)).size;
   const thisMonth = m === day.slice(0, 7);
 
@@ -98,7 +99,7 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
         {thisMonth && (
           <p className="mt-3 text-sm">
             <span className="font-semibold">Off today: </span>
-            {isWeekend(day) ? "It's the weekend." : holidays.has(day) ? `Holiday: ${holidays.get(day)!.name}.` : offToday.length ? offToday.map((l) => `${l.name}${l.half_day ? " (½)" : ""}`).join(", ") : "Everyone is in."}
+            {isWeekend(day) && !offToday.length ? "It's your weekly day off." : holidays.has(day) ? `Holiday: ${holidays.get(day)!.name}.` : offToday.length ? offToday.map((l) => `${l.name}${l.half_day ? " (½)" : ""}`).join(", ") : "Everyone is in."}
           </p>
         )}
       </div>
@@ -114,14 +115,14 @@ export default async function TeamCalendar({ searchParams }: { searchParams: Pro
         <div className="overflow-x-auto">
           <div className="grid min-w-[760px] grid-cols-7 text-sm">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
-              <div key={d} className={cx("border-b border-line px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide", i >= 5 ? "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300" : "bg-surface-2 text-ink-2")}>{d}</div>
+              <div key={d} className={cx("border-b border-line px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide", i === 6 || (i === 5 && mine !== "India") ? "bg-slate-200/70 text-slate-600 dark:bg-slate-800 dark:text-slate-300" : "bg-surface-2 text-ink-2")}>{d}</div>
             ))}
             {cells.map((c, i) => {
               if (!c) return <div key={i} className="min-h-28 border-b border-r border-line bg-surface-2/40" />;
               const weekend = isWeekend(c);
               const h = holidays.get(c);
               const all_h = hols.get(c) ?? [];
-              const on = weekend ? [] : onDay(c);
+              const on = onDay(c);
               const past = c < day;
               return (
                 <div key={i} className={cx("min-h-28 border-b border-r border-line p-1.5", weekend ? WEEKEND : h ? holidayStyle(h.type).cell : "", c === day && "ring-2 ring-inset ring-accent")}>

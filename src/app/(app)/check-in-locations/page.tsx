@@ -5,6 +5,7 @@ import { isHr } from "@/lib/hrm";
 import { str, type SP } from "@/lib/page-helpers";
 import { assignLocationBulk } from "@/lib/actions/check-in-location";
 import { activeWorkLocations, checkInLocations } from "@/components/hrm/location-assign";
+import { ANYWHERE, ANYWHERE_LABEL } from "@/lib/hrm-config";
 import { TickHelper } from "@/components/hrm/tick-helper";
 import { Avatar, Badge, Button, Card, Label, LinkButton, Notice, PageHeader, Select } from "@/components/ui";
 
@@ -28,6 +29,8 @@ export default async function CheckInLocations({ searchParams }: { searchParams:
     "SELECT id, name, department, job_title, avatar_color FROM users WHERE active = 1 AND is_system = 0 ORDER BY name");
   const departments = [...new Set(people.map((p) => (p.department ?? "").trim()).filter(Boolean))].sort();
   const unset = people.filter((p) => !placed.get(p.id)).length;
+  const superAdmin = user.role === "SUPER_ADMIN";
+  const anywhere = people.filter((p) => placed.get(p.id) === ANYWHERE).length;
   const counts = locations.map((l) => ({ ...l, n: people.filter((p) => placed.get(p.id) === l.id).length }));
 
   return (
@@ -39,7 +42,8 @@ export default async function CheckInLocations({ searchParams }: { searchParams:
       {str(sp, "msg") && <Notice tone="red">{str(sp, "msg")}</Notice>}
 
       <div className="flex flex-wrap gap-2 text-sm">
-        <span className="rounded-lg border border-line bg-surface px-3 py-1.5"><b>{unset}</b> <span className="text-ink-2">can check in anywhere</span></span>
+        <span className="rounded-lg border border-line bg-surface px-3 py-1.5"><b>{unset}</b> <span className="text-ink-2">at any work location</span></span>
+        <span className="rounded-lg border border-line bg-surface px-3 py-1.5"><b>{anywhere}</b> <span className="text-ink-2">anywhere</span></span>
         {counts.map((l) => <span key={l.id} className={`rounded-lg px-3 py-1.5 ${tone.get(l.id)}`}><b>{l.n}</b> at {l.name}</span>)}
       </div>
 
@@ -53,7 +57,9 @@ export default async function CheckInLocations({ searchParams }: { searchParams:
               <Select id="location_id" name="location_id" defaultValue={locations[0].id}>
                 {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                 <option value="">Any work location</option>
+                {superAdmin && <option value={ANYWHERE}>{ANYWHERE_LABEL}</option>}
               </Select>
+              {superAdmin && <p className="mt-1 text-xs text-ink-3">Anywhere: check in from home or any other place, on any day and at any time, without a work from home request. The location is still recorded. Set the person&apos;s work location first: it decides their holidays and working week.</p>}
             </div>
           </Card>
           <Card title="2. Who">
@@ -83,7 +89,7 @@ export default async function CheckInLocations({ searchParams }: { searchParams:
                         <td className="px-3 py-2"><input type="checkbox" name="user_ids" value={p.id} aria-label={`Tick ${p.name}`} /></td>
                         <td className="px-3 py-2"><span className="flex items-center gap-2"><Avatar name={p.name} color={p.avatar_color} size={24} /><span><span className="font-medium">{p.name}</span>{p.job_title && <span className="block text-xs text-ink-3">{p.job_title}</span>}</span></span></td>
                         <td className="px-3 py-2 text-ink-2">{p.department || "—"}</td>
-                        <td className="px-3 py-2">{at && name.has(at) ? <span className={`rounded px-2 py-0.5 text-xs font-medium ${tone.get(at)}`}>{name.get(at)}</span> : <Badge>Anywhere</Badge>}</td>
+                        <td className="px-3 py-2">{at && name.has(at) ? <span className={`rounded px-2 py-0.5 text-xs font-medium ${tone.get(at)}`}>{name.get(at)}</span> : at === ANYWHERE ? <Badge tone="green">Anywhere</Badge> : <Badge>Any work location</Badge>}</td>
                       </tr>
                     );
                   })}

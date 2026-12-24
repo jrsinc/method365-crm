@@ -23,7 +23,7 @@ export function attendanceRows(user: SessionUser, f: AttendanceFilter, limit = 2
   if (f.owner) { where.push("a.owner_id = ?"); p.push(f.owner); }
   if (f.location) { where.push("a.location_id = ?"); p.push(f.location); }
   return all<AttendanceRow>(
-    `SELECT a.id, a.date, a.owner_id, u.name employee, COALESCE(l.name, CASE WHEN a.wfh_leave_id IS NOT NULL THEN 'Home' END) location, a.check_in, a.check_out, a.hours, a.break_minutes, a.net_hours,
+    `SELECT a.id, a.date, a.owner_id, u.name employee, COALESCE(l.name, CASE WHEN a.wfh_leave_id IS NOT NULL THEN 'Home' WHEN a.anywhere = 1 THEN 'Other location' END) location, a.check_in, a.check_out, a.hours, a.break_minutes, a.net_hours,
             a.away_count, a.tracking_lost, a.daily_update, a.status,
             (SELECT ph.id FROM hr_photos ph WHERE ph.attendance_id = a.id AND ph.kind = 'in' ORDER BY ph.created_at LIMIT 1) photo_in,
             (SELECT ph.id FROM hr_photos ph WHERE ph.attendance_id = a.id AND ph.kind = 'out' ORDER BY ph.created_at DESC LIMIT 1) photo_out

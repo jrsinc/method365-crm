@@ -9,6 +9,7 @@ import { alertManagers, hrNow, isHr } from "../hrm";
 import {
   ASSET_CATEGORIES, ASSET_CONDITIONS, ASSET_PRIORITIES, ASSET_SCOPES, HRM, TICKET_SEVERITIES, TICKET_TYPES,
 } from "../hrm-config";
+import { userCountry } from "../holidays";
 import { assetManager, canDecideFor, canManageFor, canSeeAsset, holidaySet, normModel, workingDaysAhead } from "../hrm-assets";
 import { readUpload, saveFile } from "../hr-files";
 import { notify } from "../notify";
@@ -194,7 +195,7 @@ export async function createAssetRequest(fd: FormData) {
   if (amount != null && !currencyOk(currency)) go(back, "Choose a currency.");
   const id = newId();
   const { day } = hrNow();
-  const days = workingDaysAhead(day, HRM.assetApprovalDays, holidaySet(day, user.id));
+  const days = workingDaysAhead(day, HRM.assetApprovalDays, holidaySet(day, user.id), userCountry(user.id));
   let number: string | null = null;
   tx(() => {
     number = nextNumber("asset-requests");

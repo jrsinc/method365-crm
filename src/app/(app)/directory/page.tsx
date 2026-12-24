@@ -66,8 +66,8 @@ export default async function Directory({ searchParams }: { searchParams: Promis
                   {placing && (
                     <td className="px-4 py-1.5">
                       {p.id !== user.id && (reports.has(p.id) || hr)
-                        ? <LocationAssign userId={p.id} name={p.name} current={placed.get(p.id) ?? null} locations={locations} returnTo={tabHref("team")} />
-                        : <span className="text-ink-2">{locName.get(placed.get(p.id) ?? "") ?? "Any work location"}</span>}
+                        ? <LocationAssign userId={p.id} name={p.name} current={placed.get(p.id) ?? null} locations={locations} returnTo={tabHref("team")} canAnywhere={user.role === "SUPER_ADMIN"} />
+                        : <span className="text-ink-2">{placed.get(p.id) === "anywhere" ? "Anywhere" : locName.get(placed.get(p.id) ?? "") ?? "Any work location"}</span>}
                     </td>
                   )}
                 </tr>

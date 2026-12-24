@@ -2,7 +2,7 @@ import Link from "@/components/link";
 import type { SessionUser } from "@/lib/auth/session";
 import { all } from "@/lib/db";
 import { hrNow } from "@/lib/hrm";
-import { ALL_COUNTRIES, COUNTRIES, COUNTRY_CODE, appliesSql, userCountry } from "@/lib/holidays";
+import { ALL_COUNTRIES, COUNTRIES, COUNTRY_CODE, appliesSql, userCountry, weeklyOff } from "@/lib/holidays";
 import { str, type SP } from "@/lib/page-helpers";
 import { Icon } from "@/components/icons";
 import { LinkButton, Notice, cx } from "@/components/ui";
@@ -41,6 +41,8 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
   const mine = userCountry(user.id);
   const asked = str(sp, "country");
   const view = asked === "All" || COUNTRIES.includes(asked) ? asked : mine ?? "All";
+  // Weekly days off of the country shown: Sunday in India, Saturday and Sunday elsewhere.
+  const off = weeklyOff(view === "All" ? null : view);
   const where = view === "All" ? "" : ` AND ${appliesSql()}`;
   const vp = view === "All" ? [] : [view];
   const qs = (o: { year?: number; country?: string }) => {
@@ -63,8 +65,8 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
 
   // Counts for the summary.
   let weekends = 0, total = 0;
-  for (let m = 0; m < 12; m++) for (let d = 1; d <= new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d++) { total++; const w = weekday(iso(y, m, d)); if (w === 0 || w === 6) weekends++; }
-  const weekdayHolidays = new Set(holidays.filter((h) => ![0, 6].includes(weekday(h.date))).map((h) => h.date)).size;
+  for (let m = 0; m < 12; m++) for (let d = 1; d <= new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); d++) { total++; if (off.includes(weekday(iso(y, m, d)))) weekends++; }
+  const weekdayHolidays = new Set(holidays.filter((h) => !off.includes(weekday(h.date))).map((h) => h.date)).size;
   const next = all<Holiday>(`SELECT id, name, date, type, notes, country FROM hr_holidays WHERE deactivated_at IS NULL AND date >= ?${where} ORDER BY date LIMIT 3`, today, ...vp);
   const countBy = (t: string) => holidays.filter((h) => (h.type ?? "Company holiday") === t).length;
   const msg = str(sp, "msg");
@@ -91,7 +93,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
       </div>
       {msg && <Notice tone="green">{msg}</Notice>}
       {!mine && <Notice tone="amber">You don&apos;t have a work location yet, so only holidays for all countries apply to you. HR sets it in your HR details (Work location).</Notice>}
-      {view !== "All" && <p className="text-sm text-ink-2">Showing holidays for people at {view} work locations{view === mine ? " (yours)" : ""}, plus holidays for all countries.</p>}
+      {view !== "All" && <p className="text-sm text-ink-2">Showing holidays for people at {view} work locations{view === mine ? " (yours)" : ""}, plus holidays for all countries. Working week: {off.length === 1 ? "Monday to Saturday" : "Monday to Friday"}.</p>}
 
       {/* Coming up and the year in numbers */}
       <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
@@ -121,8 +123,8 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
         <div className="grid grid-cols-2 gap-3">
           {[
             ["Holidays", holidays.length],
-            ["On weekdays", weekdayHolidays],
-            ["Weekend days", weekends],
+            ["On working days", weekdayHolidays],
+            ["Weekly days off", weekends],
             ["Working days", total - weekends - weekdayHolidays],
           ].map(([l, v]) => (
             <div key={String(l)} className="rounded-lg border border-line bg-surface p-3">
@@ -156,7 +158,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                 {monthHolidays.length > 0 && <span className="text-xs text-ink-3">{monthHolidays.length} holiday{monthHolidays.length === 1 ? "" : "s"}</span>}
               </div>
               <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                {WD.map((w, i) => <span key={w} className={cx("pb-1 font-medium", i >= 5 ? "text-ink-3" : "text-ink-2")}>{w}</span>)}
+                {WD.map((w, i) => <span key={w} className={cx("pb-1 font-medium", off.includes((i + 1) % 7) ? "text-ink-3" : "text-ink-2")}>{w}</span>)}
                 {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
                 {Array.from({ length: days }, (_, i) => {
                   const d = iso(y, m, i + 1);
@@ -170,7 +172,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                     const title = hs.map((h) => `${h.name} (${h.type ?? "Holiday"}${h.country && h.country !== ALL_COUNTRIES ? `, ${h.country}` : ""})`).join(", ");
                     return <Link key={d} href={`/holidays/${hs[0].id}`} title={`${longDate(d)}: ${title}`} className={cx(base, styleOf(hs[0].type).cell, "font-semibold", past && "opacity-70")}>{i + 1}</Link>;
                   }
-                  if (w === 0 || w === 6) return <span key={d} title={`${longDate(d)}: weekend`} className={cx(base, WEEKEND)}>{i + 1}</span>;
+                  if (off.includes(w)) return <span key={d} title={`${longDate(d)}: weekend`} className={cx(base, WEEKEND)}>{i + 1}</span>;
                   if (lv) return <span key={d} title={`${longDate(d)}: your ${lv.toLowerCase()}`} className={cx(base, LEAVE)}>{i + 1}</span>;
                   return canAdd
                     ? <Link key={d} href={`/holidays/new?date=${d}${view !== "All" ? `&country=${encodeURIComponent(view)}` : ""}`} title={`Add a holiday on ${longDate(d)}`} className={cx(base, "hover:bg-surface-2")}>{i + 1}</Link>
@@ -207,7 +209,7 @@ export function HolidayCalendar({ user, sp, canAdd }: { user: SessionUser; sp: S
                   <span className="w-28 shrink-0 tabular-nums font-medium">{longDate(h.date)}</span>
                   <Link href={`/holidays/${h.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{h.name}</Link>
                   <span className="w-28 shrink-0 text-xs text-ink-2">{h.country && h.country !== ALL_COUNTRIES ? h.country : "All countries"}</span>
-                  {(wd === 0 || wd === 6) && <span className={cx("rounded px-1.5 py-0.5 text-xs", WEEKEND)}>On a weekend</span>}
+                  {off.includes(wd) && <span className={cx("rounded px-1.5 py-0.5 text-xs", WEEKEND)}>On a day off</span>}
                   <span className={cx("rounded px-1.5 py-0.5 text-xs font-medium", styleOf(h.type).badge)}>{h.type ?? "Holiday"}</span>
                   <span className="w-24 shrink-0 text-right text-xs text-ink-3">{n < 0 ? "Passed" : n === 0 ? "Today" : `in ${n} day${n === 1 ? "" : "s"}`}</span>
                 </li>
