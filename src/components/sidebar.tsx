@@ -72,6 +72,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
         { href: "/expenses", label: "Expenses", icon: "quote" },
         { href: "/assets", label: "Assets", icon: "box", match: ["/assets", "/asset-requests", "/asset-tickets"] },
         { href: "/training", label: "Playbook training", icon: "check" },
+        { href: "/medicines", label: "Medicines training", icon: "file" },
         { href: "/my-details", label: "My details", icon: "file" },
         { href: "/face-id", label: "Face ID", icon: "shield" },
       ],
@@ -160,6 +161,7 @@ export function Sidebar({ perms, appName, version, envLabel, hidden = [], pendin
     {
       title: "Help",
       items: [
+        { href: "/medicines", label: "Medicines training", icon: "file" },
         { href: "/guide", label: "User guide", icon: "help" },
         { href: "/tickets", label: perms.superAdmin ? "Support tickets" : "Raise a ticket", icon: "lifebuoy", badge: openTickets },
       ],

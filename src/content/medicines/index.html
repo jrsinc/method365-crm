@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JRS medicines foundation module</title>
+<meta name="claude:search" content="Introductory training and reference module for Jupiter Research Services staff. It explains pharmacology, medication classes, therapeutic areas with their indications and drug classes, neurology, oncology, immunology, biologics and biosimilars, and US regulatory and handling basics. A searchable drug directory lists medicines with class, FDA-approved use, generic availability and approved biosimilars. Laid out as a long reference page with a side menu, tables and a glossary.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+/* Same colour tokens and typeface as the JRS CRM. Layout: navy side menu, one readable column, white cards on a grey page. */
+:root{--bg:#f5f7fa;--surface:#ffffff;--surface-2:#f1f4f8;--line:#e2e7ee;--ink:#18181a;--ink-2:#52514e;--ink-3:#7b7a74;--accent:#1d5fa8;--accent-ink:#ffffff;--accent-soft:#e7f0fa;--nav:#0f2c4a;--nav-ink:#c9d6e4;--nav-muted:#7f97b0;--nav-accent:#1d6fbf;--danger:#c23b3a;--danger-soft:#fbe9e8;--good:#1b7f4f;--good-soft:#e3f4ea;--warn:#a66400;--warn-soft:#fbf0db;--display:"DM Sans","Inter","Segoe UI",ui-sans-serif,system-ui,sans-serif;--body:"DM Sans","Inter","Segoe UI",ui-sans-serif,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121212;--surface:#1b1b1a;--surface-2:#242423;--line:#333331;--ink:#f0efec;--ink-2:#c3c2b7;--ink-3:#96958d;--accent:#5b93ea;--accent-ink:#0d1420;--accent-soft:#1d2a40;--danger:#ec7473;--danger-soft:#3a1f1f;--good:#5cc08d;--good-soft:#17301f;--warn:#e2a748;--warn-soft:#362a14;--nav:#0b1a2b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121212;--surface:#1b1b1a;--surface-2:#242423;--line:#333331;--ink:#f0efec;--ink-2:#c3c2b7;--ink-3:#96958d;--accent:#5b93ea;--accent-ink:#0d1420;--accent-soft:#1d2a40;--danger:#ec7473;--danger-soft:#3a1f1f;--good:#5cc08d;--good-soft:#17301f;--warn:#e2a748;--warn-soft:#362a14;--nav:#0b1a2b;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--body);font-feature-settings:"tnum" 1;-webkit-tap-highlight-color:transparent}
+button,a,input,select,textarea{touch-action:manipulation}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.015em;text-wrap:balance;line-height:1.2;margin:0}
+a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1240px;margin:0 auto}
+.side{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:20px 14px;background:var(--nav);color:var(--nav-ink)}
+.brand{font-family:var(--display);font-weight:600;font-size:17px;color:var(--accent);line-height:1.25}
+.brand small{display:block;font:500 12px var(--body);color:var(--good);margin-top:4px}
+.side nav{display:flex;flex-direction:column;gap:2px;margin-top:24px}
+.side nav a{padding:8px 12px;border-radius:8px;color:var(--nav-ink);text-decoration:none;font-size:14.5px;border-left:3px solid transparent}
+.side nav a:hover{background:rgba(255,255,255,.08);color:#fff}.side nav a.on{background:var(--nav-accent);color:#fff;font-weight:600}
+main{padding:32px 32px 80px;min-width:0}
+section{padding:36px 0;border-bottom:1px solid var(--line);max-width:900px}
+section>h2{font-size:28px;margin-bottom:6px}.kicker{color:var(--accent);font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+h3{font-size:19px;margin:28px 0 8px}p{margin:10px 0;max-width:70ch}.lead{font-size:18px;color:var(--ink-2)}
+ul{padding-left:20px;max-width:70ch}li{margin:4px 0}
+.tw{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--surface-2);font-weight:600;white-space:nowrap}tr:last-child td{border-bottom:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card b{display:block;margin-bottom:4px;color:var(--accent)}.card p{margin:0;font-size:14.5px}
+.note{border-left:4px solid var(--good);background:var(--good-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;max-width:72ch}
+.note.warn{border-left-color:var(--warn);background:var(--warn-soft)}.note b{display:block}
+button{font:inherit;cursor:pointer}
+.q{border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:999px;padding:2px 10px;font-size:13px;white-space:nowrap}
+.q:hover{background:var(--accent-soft)}
+@media print{.no-print{display:none!important}body{background:#fff}.shell{display:block}}
+@media (max-width:860px){.shell{display:block}.side{position:sticky;height:auto;z-index:5;background:var(--nav);padding:10px 16px}.brand small{display:none}.side nav{flex-direction:row;overflow-x:auto;margin-top:8px;gap:4px}.side nav a{white-space:nowrap;border-left:0;padding:5px 10px}main{padding:16px 16px 60px}section>h2{font-size:24px}html{scroll-padding-top:100px}}
+figure{margin:18px 0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 14px 10px;max-width:860px}
+figure svg{display:block;width:100%;height:auto;color:var(--ink);font-family:var(--body)}
+figcaption{font-size:14px;color:var(--ink-2);margin-top:8px}
+svg text{fill:currentColor;font-size:13.5px}svg .tb{font-weight:600}svg .tm{fill:var(--ink-2);font-size:12.5px}svg .t12{font-size:12.5px}svg .tw{fill:var(--accent-ink)}
+svg .tbig{font-size:32px;font-weight:700;font-family:var(--display)}svg .tname{font-size:28px;font-weight:600}svg .trng{font-size:17px;font-weight:600}svg .tndc{font-size:40px;font-weight:600;font-family:ui-monospace,Menlo,Consolas,monospace}
+svg .fb{fill:var(--accent)}svg .fg{fill:var(--good)}svg .fa{fill:var(--warn)}svg .fbs{fill:var(--accent-soft)}svg .fgs{fill:var(--good-soft)}svg .fas{fill:var(--warn-soft)}svg .fsf{fill:var(--surface-2)}svg .fbg{fill:var(--surface)}svg .fk{fill:currentColor}
+svg .sk{stroke:currentColor;stroke-width:1.6;fill:none}svg .sl{stroke:var(--ink-2);stroke-width:1}svg .sd{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:4 4;fill:none}
+svg .sb{stroke:var(--accent);stroke-width:2}svg .sg{stroke:var(--good);stroke-width:2}svg .sa{stroke:var(--warn);stroke-width:2}svg path.sg,svg path.sb,svg polyline.sb{fill:none;stroke-linecap:round}
+.logo{display:block;width:100%;max-width:214px;height:auto;background:#fff;border-radius:8px;padding:6px}
+@media (max-width:860px){.logo{max-width:150px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side no-print">
+  <img class="logo" src="jrs-logo.png" width="900" height="267" alt="Jupiter Research Services. Delivering Solutions, Not Just Drugs.">
+  <nav id="nav" aria-label="Module sections">
+    <a href="#start">Start here</a>
+    <a href="#directory">Drug directory</a>
+    <a href="#pharmacology">Pharmacology</a>
+    <a href="#classes">Classes of medication</a>
+    <a href="#areas">Therapeutic areas</a>
+    <a href="#neurology">Neurology</a>
+    <a href="#oncology">Oncology</a>
+    <a href="#immunology">Immunology</a>
+    <a href="#biologics">Biologics and biosimilars</a>
+    <a href="#regulation">Regulation and handling</a>
+    <a href="#glossary">Glossary</a>
+  </nav>
+</aside>
+<main>
+
+<section id="start" style="padding-top:8px">
+  <div class="kicker">Introductory module for all team members and new joiners</div>
+  <h1 style="font-size:36px;margin:6px 0 10px">Medicines foundation module</h1>
+  <p class="lead">Every shipment we source, label, store or release is a medicine meant for a patient. This module gives you the working vocabulary to understand what those products are, how they act, and why they must be handled the way they are.</p>
+  <div class="cards">
+    <div class="card"><b>Read once</b><p>Work through the sections in order during your first week. Each one takes 10 to 15 minutes.</p></div>
+    <div class="card"><b>Refer any time</b><p>Use the drug directory to look up a medicine, its class, its approved use, and its generics or biosimilars.</p></div>
+    <div class="card"><b>Connect it to your job</b><p>Green notes show where the science meets comparator sourcing, packaging, storage and distribution.</p></div>
+  </div>
+  <div class="note warn"><b>Training and reference only</b>This module does not replace the product's current FDA label, the study protocol, or JRS SOPs. It is not medical advice. When a detail matters for a decision, confirm it in the official source linked from each directory entry.</div>
+</section>
+
+<style>
+.tool{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:14px}
+.searchrow{display:flex;gap:8px;flex-wrap:wrap}
+#q{flex:1 1 260px;font:inherit;font-size:17px;padding:11px 14px;border:2px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--ink);min-width:0}
+select{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:100%}
+.filters{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14.5px}
+.filters label{display:flex;gap:6px;align-items:center}
+.try{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13.5px;color:var(--ink-2)}
+#count{margin:14px 0 6px;font-weight:600}
+.drug{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0}
+.drug h3{margin:0;font-size:20px;text-transform:capitalize}.drug .br{color:var(--ink-2);font-size:14.5px}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.pill{font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--accent-soft);color:var(--accent)}
+.pill.g{background:var(--good-soft);color:var(--good)}.pill.a{background:var(--warn-soft);color:var(--warn)}.pill.n{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.drug dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 12px;margin:8px 0 6px;font-size:15px}
+.drug dt{color:var(--ink-2)}.drug dd{margin:0}.drug .src{font-size:13.5px}
+.bs{margin:0;padding-left:18px}.bs li{margin:1px 0}.bs span{color:var(--ink-2)}
+#more{display:block;margin:14px auto 0;padding:9px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--surface);color:var(--accent);font-weight:600}
+@media (max-width:560px){.drug dl{grid-template-columns:1fr}.drug dt{margin-top:6px;font-size:13px}}
+</style>
+<section id="directory">
+  <div class="kicker">Reference tool</div>
+  <h2>Drug directory</h2>
+  <p>Search by generic name, brand name, biosimilar name, medication class or condition. Each result shows the class, the FDA-approved use, whether a generic exists, and any FDA-approved biosimilars.</p>
+  <div class="tool">
+    <div class="searchrow">
+      <input id="q" type="search" placeholder="Medicine, class or condition" aria-label="Search the drug directory" autocomplete="off">
+      <select id="area" aria-label="Therapeutic area"><option value="">All therapeutic areas</option></select>
+      <select id="type" aria-label="Product type"><option value="">All product types</option><option value="S">Small molecule</option><option value="B">Biologic</option><option value="P">Peptide or oligonucleotide</option></select>
+    </div>
+    <div class="filters">
+      <label><input type="checkbox" id="fgen"> Generic available</label>
+      <label><input type="checkbox" id="fbio"> Has biosimilars</label>
+      <label><input type="checkbox" id="fcs"> Controlled substance</label>
+      <button class="q" id="clear" type="button">Clear search</button>
+    </div>
+    <div class="try">Try:
+      <button class="q" data-q="Humira">Humira</button><button class="q" data-q="statin">statin</button><button class="q" data-q="migraine">migraine</button><button class="q" data-q="-mab">-mab</button><button class="q" data-q="PD-1">PD-1</button><button class="q" data-q="multiple sclerosis">multiple sclerosis</button><button class="q" data-q="Hyrimoz">Hyrimoz</button>
+    </div>
+  </div>
+  <div id="count" aria-live="polite"></div>
+  <div id="results"></div>
+  <button id="more" type="button" hidden>Show 15 more</button>
+  <div class="note"><b>What this directory covers</b>A JRS-curated list of <span id="ntotal"></span> US medicines across every major therapeutic area, plus every biosimilar on the FDA biosimilar list as of 16 December 2026. Approved uses are summarized in plain language and labels change, so open the current label before relying on an entry. Generic and biosimilar approval does not always mean the product is on the market. For any product not listed here, use the official FDA sources below.</div>
+  <p class="src" style="font-size:14.5px">Official sources: <a href="https://www.accessdata.fda.gov/scripts/cder/daf/">Drugs@FDA</a> (approvals and labels) · <a href="https://www.accessdata.fda.gov/scripts/cder/ndc/">NDC Directory</a> (every marketed package) · <a href="https://www.accessdata.fda.gov/scripts/cder/ob/">Orange Book</a> (generics) · <a href="https://purplebooksearch.fda.gov/">Purple Book</a> (biologics and biosimilars) · <a href="https://dailymed.nlm.nih.gov/dailymed/">DailyMed</a> (current labels)</p>
+</section>
+
+<section id="pharmacology">
+  <div class="kicker">Section 1</div>
+  <h2>Pharmacology</h2>
+  <p class="lead">Pharmacology is the study of how medicines and the body act on each other. Two questions sit at its center: what does the body do to the drug, and what does the drug do to the body.</p>
+
+  <h3>Three names for one medicine</h3>
+  <div class="tw"><table>
+    <tr><th>Name type</th><th>What it is</th><th>Example</th></tr>
+    <tr><td>Chemical name</td><td>Describes the molecular structure. Used by chemists, rarely on paperwork.</td><td>N-(4-hydroxyphenyl)acetamide</td></tr>
+    <tr><td>Generic (nonproprietary) name</td><td>The official name of the active ingredient, shared by every manufacturer. Written in lower case.</td><td>acetaminophen</td></tr>
+    <tr><td>Brand (proprietary) name</td><td>The trademark a company sells it under. Capitalized. One generic can have many brands.</td><td>Tylenol</td></tr>
+  </table></div>
+  <div class="note"><b>At JRS</b>A comparator request usually names a brand, strength, dosage form, pack size and market. The same generic name can cover products that are not interchangeable for a study, so match every attribute on the request, not only the name.</div>
+
+  <h3>Pharmacokinetics: what the body does to the drug</h3>
+  <p>Remember it as ADME.</p>
+  <figure><svg viewBox="0 0 830 172" role="img" aria-label="The path of a medicine through the body: absorption, distribution, metabolism, excretion"><defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fk"/></marker></defs><rect x="14" y="62" width="56" height="26" rx="13" class="fb"/><rect x="42" y="62" width="28" height="26" rx="13" class="fg"/><rect x="42" y="62" width="14" height="26" class="fg"/><text x="42" y="110" text-anchor="middle" class="tb">Dose</text><line x1="78" y1="75" x2="122" y2="75" class="sk" marker-end="url(#ar1)"/><circle cx="170" cy="75" r="42" class="fbs sb"/><text x="170" y="87" text-anchor="middle" class="tbig fb">A</text><text x="170" y="142" text-anchor="middle" class="tb">Absorption</text><text x="170" y="160" text-anchor="middle" class="tm">enters the bloodstream</text><line x1="218" y1="75" x2="302" y2="75" class="sk" marker-end="url(#ar1)"/><circle cx="350" cy="75" r="42" class="fbs sb"/><text x="350" y="87" text-anchor="middle" class="tbig fb">D</text><text x="350" y="142" text-anchor="middle" class="tb">Distribution</text><text x="350" y="160" text-anchor="middle" class="tm">carried to the tissues</text><line x1="398" y1="75" x2="482" y2="75" class="sk" marker-end="url(#ar1)"/><circle cx="530" cy="75" r="42" class="fbs sb"/><text x="530" y="87" text-anchor="middle" class="tbig fb">M</text><text x="530" y="142" text-anchor="middle" class="tb">Metabolism</text><text x="530" y="160" text-anchor="middle" class="tm">changed by liver enzymes</text><line x1="578" y1="75" x2="662" y2="75" class="sk" marker-end="url(#ar1)"/><circle cx="710" cy="75" r="42" class="fbs sb"/><text x="710" y="87" text-anchor="middle" class="tbig fb">E</text><text x="710" y="142" text-anchor="middle" class="tb">Excretion</text><text x="710" y="160" text-anchor="middle" class="tm">removed in urine or bile</text><line x1="758" y1="75" x2="806" y2="75" class="sk" marker-end="url(#ar1)"/><text x="800" y="100" text-anchor="middle" class="tm">out</text></svg><figcaption>The journey of an oral dose through the body. Each stage affects how much drug reaches its target and for how long.</figcaption></figure>
+  <div class="cards">
+    <div class="card"><b>Absorption</b><p>How the drug enters the bloodstream. Depends on route, formulation, food and gut conditions.</p></div>
+    <div class="card"><b>Distribution</b><p>How it spreads into tissues. Affected by blood flow, protein binding and barriers such as the blood-brain barrier.</p></div>
+    <div class="card"><b>Metabolism</b><p>How the body chemically changes it, mainly in the liver through CYP450 enzymes.</p></div>
+    <div class="card"><b>Excretion</b><p>How it leaves, mainly through the kidneys (urine) or the liver (bile).</p></div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Bioavailability</td><td>The share of a dose that reaches the bloodstream unchanged. An intravenous dose is 100%.</td></tr>
+    <tr><td>First-pass effect</td><td>Loss of an oral drug in the gut wall and liver before it reaches general circulation.</td></tr>
+    <tr><td>Half-life (t½)</td><td>Time for the blood level to fall by half. It sets how often a drug is dosed.</td></tr>
+    <tr><td>Cmax and Tmax</td><td>The peak blood level and the time taken to reach it.</td></tr>
+    <tr><td>Steady state</td><td>The point where the amount taken in equals the amount removed, reached after about five half-lives.</td></tr>
+    <tr><td>Therapeutic index</td><td>The gap between an effective dose and a harmful one. Narrow-index drugs such as warfarin, digoxin and lithium need close monitoring.</td></tr>
+    <tr><td>Bioequivalence</td><td>Two products deliver the same amount of drug at the same rate. It is the basis for approving generics.</td></tr>
+  </table></div>
+
+  <figure style="max-width:620px"><svg viewBox="0 0 640 266" role="img" aria-label="Drug level halves with each half-life"><line x1="70" y1="28" x2="70" y2="215" class="sk"/><line x1="70" y1="215" x2="600" y2="215" class="sk"/><polyline points="70.0,40.0 80.0,51.7 90.0,62.7 100.0,72.9 110.0,82.4 120.0,91.3 130.0,99.5 140.0,107.3 150.0,114.5 160.0,121.2 170.0,127.5 180.0,133.4 190.0,138.8 200.0,143.9 210.0,148.7 220.0,153.1 230.0,157.3 240.0,161.1 250.0,164.7 260.0,168.1 270.0,171.2 280.0,174.2 290.0,176.9 300.0,179.5 310.0,181.8 320.0,184.1 330.0,186.1 340.0,188.1 350.0,189.9 360.0,191.6 370.0,193.1 380.0,194.6 390.0,196.0 400.0,197.2 410.0,198.4 420.0,199.5 430.0,200.6 440.0,201.5 450.0,202.4 460.0,203.3 470.0,204.1 480.0,204.8 490.0,205.5 500.0,206.1 510.0,206.7 520.0,207.3 530.0,207.8 540.0,208.3 550.0,208.7 560.0,209.1 570.0,209.5" class="sb" style="stroke-width:3"/><circle cx="70" cy="40.0" r="5" class="fb"/><text x="79" y="32.0" class="tb">100%</text><text x="70" y="234" text-anchor="middle" class="tm">0</text><line x1="170" y1="127.5" x2="170" y2="215" class="sd"/><line x1="70" y1="127.5" x2="170" y2="127.5" class="sd"/><circle cx="170" cy="127.5" r="5" class="fb"/><text x="179" y="119.5" class="tb">50%</text><text x="170" y="234" text-anchor="middle" class="tm">1</text><line x1="270" y1="171.25" x2="270" y2="215" class="sd"/><line x1="70" y1="171.25" x2="270" y2="171.25" class="sd"/><circle cx="270" cy="171.25" r="5" class="fb"/><text x="279" y="163.25" class="tb">25%</text><text x="270" y="234" text-anchor="middle" class="tm">2</text><line x1="370" y1="193.125" x2="370" y2="215" class="sd"/><line x1="70" y1="193.125" x2="370" y2="193.125" class="sd"/><circle cx="370" cy="193.125" r="5" class="fb"/><text x="379" y="185.125" class="tb">12.5%</text><text x="370" y="234" text-anchor="middle" class="tm">3</text><circle cx="470" cy="204.0625" r="5" class="fb"/><text x="479" y="196.0625" class="tb">6%</text><text x="470" y="234" text-anchor="middle" class="tm">4</text><circle cx="570" cy="209.53125" r="5" class="fb"/><text x="579" y="201.53125" class="tb">3%</text><text x="570" y="234" text-anchor="middle" class="tm">5</text><text x="335" y="256" text-anchor="middle" class="tm">Time, counted in half-lives</text><text transform="translate(26,125) rotate(-90)" text-anchor="middle" class="tm">Drug left in the blood</text></svg><figcaption>After one half-life half the drug remains, after two a quarter. About five half-lives clear a drug from the body.</figcaption></figure>
+  <h3>Pharmacodynamics: what the drug does to the body</h3>
+  <p>Most drugs work by binding to a target, usually a receptor, an enzyme, an ion channel or a transporter.</p>
+  <figure><svg viewBox="0 0 780 238" role="img" aria-label="Agonist, antagonist and partial agonist at a receptor"><defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fk"/></marker></defs><text x="130" y="22" text-anchor="middle" class="tb">Agonist</text><text x="130" y="40" text-anchor="middle" class="tm">fits and switches it on</text><rect x="20" y="150" width="220" height="14" class="fsf sl"/><path d="M102 118v46h56v-46h-12v24h-32v-24z" class="fb"/><circle cx="130" cy="124" r="15" class="fg"/><line x1="130" y1="172" x2="130" y2="204" class="sk" style="stroke-width:3" marker-end="url(#ar3)"/><text x="130" y="226" text-anchor="middle" class="tb">Signal on</text><text x="390" y="22" text-anchor="middle" class="tb">Antagonist</text><text x="390" y="40" text-anchor="middle" class="tm">occupies and blocks it</text><rect x="280" y="150" width="220" height="14" class="fsf sl"/><path d="M362 118v46h56v-46h-12v24h-32v-24z" class="fb"/><rect x="375" y="106" width="30" height="34" rx="5" class="fa"/><circle cx="456" cy="82" r="12" class="fg"/><line x1="446" y1="90" x2="416" y2="112" class="sd"/><text x="474" y="87" class="tm">shut out</text><text x="390" y="226" text-anchor="middle" class="tb">No signal</text><text x="650" y="22" text-anchor="middle" class="tb">Partial agonist</text><text x="650" y="40" text-anchor="middle" class="tm">switches it on only partly</text><rect x="540" y="150" width="220" height="14" class="fsf sl"/><path d="M622 118v46h56v-46h-12v24h-32v-24z" class="fb"/><circle cx="650" cy="124" r="15" class="fg" fill-opacity=".5"/><line x1="650" y1="172" x2="650" y2="192" class="sk" marker-end="url(#ar3)"/><text x="650" y="226" text-anchor="middle" class="tb">Weaker signal</text><text x="20" y="145" class="tm">cell surface</text></svg><figcaption>Three ways a drug can act at a receptor. The blue cup is the receptor, the green circle is the drug or natural messenger, and the amber block is an antagonist.</figcaption></figure>
+
+  <div class="tw"><table>
+    <tr><th>Term</th><th>Meaning</th><th>Example</th></tr>
+    <tr><td>Agonist</td><td>Binds a receptor and switches it on.</td><td>Albuterol switches on beta-2 receptors and opens the airways.</td></tr>
+    <tr><td>Antagonist (blocker)</td><td>Binds a receptor and keeps it switched off.</td><td>Losartan blocks angiotensin II receptors and lowers blood pressure.</td></tr>
+    <tr><td>Partial agonist</td><td>Switches the receptor on, but less than a full agonist.</td><td>Buprenorphine at the opioid receptor.</td></tr>
+    <tr><td>Enzyme inhibitor</td><td>Stops an enzyme from doing its job.</td><td>Atorvastatin inhibits HMG-CoA reductase and lowers cholesterol.</td></tr>
+    <tr><td>Potency</td><td>How much drug is needed for an effect. A more potent drug works at a lower dose.</td><td></td></tr>
+    <tr><td>Efficacy</td><td>The largest effect a drug can produce, whatever the dose.</td><td></td></tr>
+  </table></div>
+
+  <h3>Routes of administration and dosage forms</h3>
+  <div class="tw"><table>
+    <tr><th>Route</th><th>Abbreviation</th><th>Typical dosage forms</th><th>Why it is chosen</th></tr>
+    <tr><td>Oral</td><td>PO</td><td>Tablet, capsule, solution, suspension</td><td>Convenient; slower onset; subject to first-pass effect</td></tr>
+    <tr><td>Sublingual or buccal</td><td>SL</td><td>Dissolving tablet, film, spray</td><td>Fast absorption; bypasses the liver</td></tr>
+    <tr><td>Intravenous</td><td>IV</td><td>Vial, ampule, premixed bag</td><td>Immediate and complete; needed for many biologics and chemotherapy</td></tr>
+    <tr><td>Subcutaneous</td><td>SC or SQ</td><td>Prefilled syringe, pen, autoinjector</td><td>Self-injection of insulins, antibodies, GLP-1 medicines</td></tr>
+    <tr><td>Intramuscular</td><td>IM</td><td>Vial, prefilled syringe, depot injection</td><td>Vaccines and long-acting injections</td></tr>
+    <tr><td>Inhalation</td><td>INH</td><td>Metered-dose inhaler, dry powder inhaler, nebulizer solution</td><td>Delivers the drug straight to the lungs</td></tr>
+    <tr><td>Topical and transdermal</td><td>TOP, TD</td><td>Cream, ointment, gel, patch</td><td>Local effect, or slow steady absorption through skin</td></tr>
+    <tr><td>Ophthalmic and intravitreal</td><td>OPH, IVT</td><td>Eye drops; injection into the eye</td><td>Glaucoma drops; anti-VEGF injections for retinal disease</td></tr>
+    <tr><td>Intrathecal</td><td>IT</td><td>Preservative-free injection into spinal fluid</td><td>Bypasses the blood-brain barrier</td></tr>
+  </table></div>
+  <p>Release type matters too. IR is immediate release. ER, XR, XL, SR and CR all describe formulations that release the drug slowly. An extended-release tablet is a different product from its immediate-release version, even at the same strength.</p>
+
+  <h3>Safety vocabulary</h3>
+  <ul>
+    <li><b>Indication</b>: the condition a medicine is approved to treat. Use outside the label is called off-label use.</li>
+    <li><b>Contraindication</b>: a situation where the medicine must not be used.</li>
+    <li><b>Adverse event (AE)</b>: any unwanted medical occurrence in a person taking a medicine, whether or not the medicine caused it. A <b>serious</b> adverse event (SAE) results in death, hospitalization, disability or similar outcomes.</li>
+    <li><b>Boxed warning</b>: the strongest warning on a US label, shown inside a black border.</li>
+    <li><b>Drug interaction</b>: one drug changing the effect of another, often through the CYP3A4 or CYP2D6 liver enzymes.</li>
+    <li><b>REMS</b>: a Risk Evaluation and Mitigation Strategy. FDA requires it for some medicines and it can restrict who may dispense or receive them.</li>
+  </ul>
+</section>
+
+<section id="classes">
+  <div class="kicker">Section 2</div>
+  <h2>Classes of medication</h2>
+  <p class="lead">A class groups medicines that work the same way or treat the same condition. Generic names carry stems that reveal the class, so learning a few dozen stems lets you recognize hundreds of products.</p>
+
+  <h3>Name stems worth memorizing</h3>
+  <figure><svg viewBox="0 0 770 112" role="img" aria-label="The stem at the end of a generic name reveals the class"><text x="130" y="50" text-anchor="middle" class="tname">atorva<tspan class="fb">statin</tspan></text><text x="130" y="80" text-anchor="middle"><tspan class="fb tb">-statin</tspan></text><text x="130" y="100" text-anchor="middle" class="tm">cholesterol-lowering</text><text x="385" y="50" text-anchor="middle" class="tname">adalimu<tspan class="fb">mab</tspan></text><text x="385" y="80" text-anchor="middle"><tspan class="fb tb">-mab</tspan></text><text x="385" y="100" text-anchor="middle" class="tm">monoclonal antibody</text><text x="640" y="50" text-anchor="middle" class="tname">ima<tspan class="fb">tinib</tspan></text><text x="640" y="80" text-anchor="middle"><tspan class="fb tb">-tinib</tspan></text><text x="640" y="100" text-anchor="middle" class="tm">tyrosine kinase inhibitor</text></svg><figcaption>The ending of a generic name is the stem. It tells you the class before you know anything else about the product.</figcaption></figure>
+  <p>Select a stem to list matching medicines in the directory.</p>
+  <div class="tw"><table>
+    <tr><th>Stem</th><th>Class</th><th>Used for</th><th>Example</th></tr>
+    <tr><td><button class="q" data-q="-pril">-pril</button></td><td>ACE inhibitor</td><td>Blood pressure, heart failure</td><td>lisinopril</td></tr>
+    <tr><td><button class="q" data-q="-sartan">-sartan</button></td><td>Angiotensin receptor blocker</td><td>Blood pressure, heart failure</td><td>losartan</td></tr>
+    <tr><td><button class="q" data-q="-olol">-olol</button></td><td>Beta blocker</td><td>Blood pressure, angina, heart rate</td><td>metoprolol</td></tr>
+    <tr><td><button class="q" data-q="-dipine">-dipine</button></td><td>Calcium channel blocker</td><td>Blood pressure, angina</td><td>amlodipine</td></tr>
+    <tr><td><button class="q" data-q="-statin">-statin</button></td><td>HMG-CoA reductase inhibitor</td><td>Cholesterol</td><td>atorvastatin</td></tr>
+    <tr><td><button class="q" data-q="-xaban">-xaban</button></td><td>Factor Xa inhibitor</td><td>Blood clots, stroke prevention</td><td>apixaban</td></tr>
+    <tr><td><button class="q" data-q="-grel">-grel</button></td><td>Antiplatelet</td><td>Heart attack and stroke prevention</td><td>clopidogrel</td></tr>
+    <tr><td><button class="q" data-q="-gliptin">-gliptin</button></td><td>DPP-4 inhibitor</td><td>Type 2 diabetes</td><td>sitagliptin</td></tr>
+    <tr><td><button class="q" data-q="-gliflozin">-gliflozin</button></td><td>SGLT2 inhibitor</td><td>Diabetes, heart failure, kidney disease</td><td>empagliflozin</td></tr>
+    <tr><td><button class="q" data-q="-glutide">-glutide</button></td><td>GLP-1 receptor agonist</td><td>Diabetes, weight management</td><td>semaglutide</td></tr>
+    <tr><td><button class="q" data-q="-prazole">-prazole</button></td><td>Proton pump inhibitor</td><td>Acid reflux, ulcers</td><td>omeprazole</td></tr>
+    <tr><td><button class="q" data-q="-triptan">-triptan</button></td><td>Serotonin 5-HT1B/1D agonist</td><td>Acute migraine</td><td>sumatriptan</td></tr>
+    <tr><td><button class="q" data-q="-gepant">-gepant</button></td><td>CGRP receptor antagonist</td><td>Migraine</td><td>rimegepant</td></tr>
+    <tr><td><button class="q" data-q="-pam">-pam</button>, -lam</td><td>Benzodiazepine</td><td>Anxiety, seizures, sedation</td><td>lorazepam, alprazolam</td></tr>
+    <tr><td><button class="q" data-q="-cillin">-cillin</button></td><td>Penicillin antibiotic</td><td>Bacterial infection</td><td>amoxicillin</td></tr>
+    <tr><td><button class="q" data-q="cephalosporin">cef-, ceph-</button></td><td>Cephalosporin antibiotic</td><td>Bacterial infection</td><td>ceftriaxone</td></tr>
+    <tr><td><button class="q" data-q="-floxacin">-floxacin</button></td><td>Fluoroquinolone antibiotic</td><td>Bacterial infection</td><td>ciprofloxacin</td></tr>
+    <tr><td><button class="q" data-q="-vir">-vir</button></td><td>Antiviral</td><td>HIV, hepatitis, herpes, influenza</td><td>acyclovir, dolutegravir</td></tr>
+    <tr><td><button class="q" data-q="azole antifungal">-conazole</button></td><td>Azole antifungal</td><td>Fungal infection</td><td>fluconazole</td></tr>
+    <tr><td><button class="q" data-q="corticosteroid">-sone, -solone</button></td><td>Corticosteroid</td><td>Inflammation, allergy, immune suppression</td><td>prednisone</td></tr>
+    <tr><td><button class="q" data-q="-terol">-terol</button></td><td>Beta-2 agonist bronchodilator</td><td>Asthma, COPD</td><td>albuterol, salmeterol</td></tr>
+    <tr><td><button class="q" data-q="-dronate">-dronate</button></td><td>Bisphosphonate</td><td>Osteoporosis</td><td>alendronate</td></tr>
+    <tr><td><button class="q" data-q="-afil">-afil</button></td><td>PDE5 inhibitor</td><td>Erectile dysfunction, pulmonary hypertension</td><td>sildenafil</td></tr>
+    <tr><td><button class="q" data-q="-caine">-caine</button></td><td>Local anesthetic</td><td>Numbing</td><td>lidocaine</td></tr>
+    <tr><td><button class="q" data-q="-tinib">-tinib</button></td><td>Tyrosine kinase inhibitor</td><td>Cancer</td><td>imatinib</td></tr>
+    <tr><td><button class="q" data-q="-citinib">-citinib</button></td><td>JAK inhibitor</td><td>Rheumatoid arthritis, colitis, eczema</td><td>tofacitinib</td></tr>
+    <tr><td><button class="q" data-q="-ciclib">-ciclib</button></td><td>CDK4/6 inhibitor</td><td>Breast cancer</td><td>palbociclib</td></tr>
+    <tr><td><button class="q" data-q="-parib">-parib</button></td><td>PARP inhibitor</td><td>BRCA-related cancers</td><td>olaparib</td></tr>
+    <tr><td><button class="q" data-q="-lidomide">-lidomide</button></td><td>Immunomodulatory agent</td><td>Multiple myeloma</td><td>lenalidomide</td></tr>
+    <tr><td><button class="q" data-q="-mab">-mab</button></td><td>Monoclonal antibody (biologic)</td><td>Cancer, autoimmune disease and more</td><td>adalimumab</td></tr>
+    <tr><td><button class="q" data-q="-cept">-cept</button></td><td>Receptor fusion protein (biologic)</td><td>Autoimmune and eye disease</td><td>etanercept, aflibercept</td></tr>
+    <tr><td><button class="q" data-q="-stim">-stim</button></td><td>Colony-stimulating factor (biologic)</td><td>Low white blood cell count</td><td>filgrastim</td></tr>
+    <tr><td><button class="q" data-q="-cel">-cel</button></td><td>Cell therapy</td><td>Blood cancers</td><td>tisagenlecleucel</td></tr>
+    <tr><td><button class="q" data-q="-rsen">-rsen</button>, -siran</td><td>Antisense oligonucleotide, siRNA</td><td>Genetic and metabolic disease</td><td>nusinersen, inclisiran</td></tr>
+  </table></div>
+  <p>Antibodies named from 2022 onward use newer stems in place of -mab, such as -tug (unmodified antibody), -bart (engineered antibody), -mig (multi-specific) and -ment (fragment). You will see both systems for years.</p>
+
+  <p>The next section lists every major class in each therapeutic area, with the conditions it treats.</p>
+</section>
+
+<style>
+.seg{display:inline-flex;border:1px solid var(--accent);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--accent);padding:8px 16px;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chips .q[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#aq{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);flex:1 1 220px;min-width:0}
+#atable td:first-child{font-weight:600;min-width:170px}#atable .ar td{background:var(--accent-soft);color:var(--accent);font-family:var(--display);font-size:16px}
+</style>
+<section id="areas">
+  <div class="kicker">Section 3</div>
+  <h2>Therapeutic areas, indications and drug classes</h2>
+  <p class="lead">A therapeutic area is a branch of medicine. Each one has its own set of conditions (indications) and its own drug classes. This catalogue covers <span id="nar"></span> therapeutic areas, <span id="nin"></span> indications and <span id="ncl"></span> drug classes.</p>
+  <p>Choose a view and an area, or type a word to search all areas at once. <b>View</b> lists the matching medicines in the directory.</p>
+  <div class="searchrow" style="align-items:center">
+    <div class="seg" role="group" aria-label="Catalogue view"><button type="button" id="vcls" aria-pressed="true">By drug class</button><button type="button" id="vind" aria-pressed="false">By indication</button></div>
+    <input id="aq" type="search" placeholder="Filter, for example asthma or kinase" aria-label="Filter the catalogue" autocomplete="off">
+  </div>
+  <div class="chips" id="achips"></div>
+  <div id="acount" style="font-weight:600;margin:6px 0" aria-live="polite"></div>
+  <div class="tw"><table id="atable"><thead></thead><tbody></tbody></table></div>
+  <div class="note warn"><b>How to read this catalogue</b>It lists the main classes and uses in each area, not every approved product or every labeled indication. The exact indication wording for a product is in its current FDA label.</div>
+</section>
+
+<section id="neurology">
+  <div class="kicker">Section 4</div>
+  <h2>Neurology</h2>
+  <p class="lead">Neurology covers diseases of the brain, spinal cord, nerves and muscles. Many of the newest and most temperature-sensitive products in clinical supply are neurology medicines.</p>
+
+  <h3>How the nervous system works</h3>
+  <p>The central nervous system (CNS) is the brain and spinal cord. The peripheral nervous system carries signals between the CNS and the rest of the body. Nerve cells, called neurons, pass signals to each other across small gaps (synapses) using chemical messengers called neurotransmitters. Most neurology and psychiatry medicines raise, lower or imitate one of these messengers.</p>
+  <figure><svg viewBox="0 0 850 310" role="img" aria-label="How a signal crosses a synapse and where medicines act"><defs><marker id="ar5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="fk"/></marker></defs><path d="M135 10V60Q90 70 90 120Q90 160 200 160Q310 160 310 120Q310 70 265 60V10z" class="fbs sb"/><text x="200" y="40" text-anchor="middle" class="tb">Sending neuron</text><circle cx="150" cy="105" r="14" class="fbg sb"/><circle cx="145" cy="102" r="2.6" class="fg"/><circle cx="154" cy="101" r="2.6" class="fg"/><circle cx="150" cy="110" r="2.6" class="fg"/><circle cx="200" cy="125" r="14" class="fbg sb"/><circle cx="195" cy="122" r="2.6" class="fg"/><circle cx="204" cy="121" r="2.6" class="fg"/><circle cx="200" cy="130" r="2.6" class="fg"/><circle cx="250" cy="105" r="14" class="fbg sb"/><circle cx="245" cy="102" r="2.6" class="fg"/><circle cx="254" cy="101" r="2.6" class="fg"/><circle cx="250" cy="110" r="2.6" class="fg"/><circle cx="160" cy="176" r="3.2" class="fg"/><circle cx="184" cy="186" r="3.2" class="fg"/><circle cx="206" cy="173" r="3.2" class="fg"/><circle cx="229" cy="187" r="3.2" class="fg"/><circle cx="251" cy="177" r="3.2" class="fg"/><circle cx="140" cy="187" r="3.2" class="fg"/><rect x="70" y="205" width="260" height="92" rx="16" class="fgs sg"/><path d="M137 194v20h26v-20h-6v11h-14v-11z" class="fb"/><path d="M187 194v20h26v-20h-6v11h-14v-11z" class="fb"/><path d="M237 194v20h26v-20h-6v11h-14v-11z" class="fb"/><line x1="200" y1="226" x2="200" y2="262" class="sk" marker-end="url(#ar5)"/><text x="200" y="284" text-anchor="middle" class="tb">Receiving neuron</text><rect x="97" y="146" width="14" height="24" rx="3" class="fa"/><line x1="104" y1="194" x2="104" y2="176" class="sk" marker-end="url(#ar5)"/><line x1="300" y1="100" x2="326" y2="96" class="sl"/><line x1="264" y1="204" x2="336" y2="216" class="sl"/><line x1="97" y1="158" x2="72" y2="152" class="sl"/><circle cx="338" cy="94" r="11" class="fb"/><text x="338" y="98.5" text-anchor="middle" class="tw tb">1</text><circle cx="296" cy="180" r="11" class="fb"/><text x="296" y="184.5" text-anchor="middle" class="tw tb">2</text><circle cx="348" cy="218" r="11" class="fb"/><text x="348" y="222.5" text-anchor="middle" class="tw tb">3</text><circle cx="60" cy="150" r="11" class="fb"/><text x="60" y="154.5" text-anchor="middle" class="tw tb">4</text><circle cx="440" cy="50" r="11" class="fb"/><text x="440" y="54.5" text-anchor="middle" class="tw tb">1</text><text x="462" y="55" class="tb">Messenger is stored</text><text x="462" y="74" class="tm">Neurotransmitter waits in small sacs called vesicles.</text><circle cx="440" cy="118" r="11" class="fb"/><text x="440" y="122.5" text-anchor="middle" class="tw tb">2</text><text x="462" y="123" class="tb">Released into the synapse</text><text x="462" y="142" class="tm">A nerve impulse makes the sacs empty into the gap.</text><circle cx="440" cy="186" r="11" class="fb"/><text x="440" y="190.5" text-anchor="middle" class="tw tb">3</text><text x="462" y="191" class="tb">Binds receptors on the next neuron</text><text x="462" y="210" class="tm">Agonist drugs switch these on. Antagonists block them.</text><circle cx="440" cy="254" r="11" class="fb"/><text x="440" y="258.5" text-anchor="middle" class="tw tb">4</text><text x="462" y="259" class="tb">Reuptake pump recycles it</text><text x="462" y="278" class="tm">SSRIs and SNRIs block this pump, so more messenger stays.</text></svg><figcaption>A synapse, the gap between two neurons. Most neurology and psychiatry medicines act at step 3 or step 4.</figcaption></figure>
+  <div class="tw"><table>
+    <tr><th>Neurotransmitter</th><th>Main role</th><th>Medicines that act on it</th></tr>
+    <tr><td>Dopamine</td><td>Movement, motivation, reward</td><td>Levodopa and dopamine agonists raise it in Parkinson's disease. Antipsychotics block it.</td></tr>
+    <tr><td>Serotonin</td><td>Mood, sleep, pain signaling</td><td>SSRIs and SNRIs for depression. Triptans for migraine.</td></tr>
+    <tr><td>GABA</td><td>The brain's main calming signal</td><td>Benzodiazepines and several antiseizure medicines strengthen it.</td></tr>
+    <tr><td>Glutamate</td><td>The brain's main activating signal</td><td>Memantine and ketamine block its NMDA receptor.</td></tr>
+    <tr><td>Acetylcholine</td><td>Memory; nerve-to-muscle signaling</td><td>Donepezil preserves it in Alzheimer's disease. Pyridostigmine in myasthenia gravis.</td></tr>
+    <tr><td>Norepinephrine</td><td>Alertness, attention, blood pressure</td><td>SNRIs, stimulants, atomoxetine.</td></tr>
+    <tr><td>CGRP</td><td>Pain signaling and blood vessel widening in migraine</td><td>CGRP antibodies and gepants block it.</td></tr>
+  </table></div>
+  <p>The <b>blood-brain barrier</b> is a tight lining of blood vessels that keeps most large molecules out of the brain. It explains why some neurology drugs are given directly into the spinal fluid (intrathecal) and why designing antibodies for brain diseases is difficult.</p>
+
+  <h3>Common conditions and how they are treated</h3>
+  <div class="tw"><table>
+    <tr><th>Condition</th><th>What goes wrong</th><th>Main medicine classes</th><th>Directory</th></tr>
+    <tr><td>Epilepsy</td><td>Sudden bursts of abnormal electrical activity cause seizures</td><td>Antiseizure medicines: sodium channel blockers, SV2A ligands, GABA enhancers</td><td><button class="q" data-q="seizures">seizures</button></td></tr>
+    <tr><td>Parkinson's disease</td><td>Loss of dopamine-producing cells causes tremor, stiffness and slow movement</td><td>Levodopa, dopamine agonists, MAO-B and COMT inhibitors</td><td><button class="q" data-q="Parkinson">Parkinson</button></td></tr>
+    <tr><td>Alzheimer's disease</td><td>Amyloid and tau proteins build up; memory and thinking decline</td><td>Cholinesterase inhibitors, memantine, anti-amyloid antibodies</td><td><button class="q" data-q="Alzheimer">Alzheimer</button></td></tr>
+    <tr><td>Multiple sclerosis</td><td>The immune system attacks the myelin coating of nerves</td><td>Interferons, S1P modulators, fumarates, anti-CD20 antibodies</td><td><button class="q" data-q="multiple sclerosis">multiple sclerosis</button></td></tr>
+    <tr><td>Migraine</td><td>Recurrent severe headache with nausea and light sensitivity</td><td>Triptans and gepants for attacks; CGRP antibodies, gepants and botulinum toxin for prevention</td><td><button class="q" data-q="migraine">migraine</button></td></tr>
+    <tr><td>ALS</td><td>Motor neurons die, causing progressive weakness</td><td>Riluzole, edaravone, antisense therapy for SOD1 mutation</td><td><button class="q" data-q="amyotrophic">ALS</button></td></tr>
+    <tr><td>Spinal muscular atrophy</td><td>A missing SMN1 gene causes loss of motor neurons in infants and children</td><td>Antisense oligonucleotide, splicing modifier, gene therapy</td><td><button class="q" data-q="spinal muscular atrophy">SMA</button></td></tr>
+    <tr><td>Myasthenia gravis</td><td>Antibodies block nerve-to-muscle signaling, causing fatigable weakness</td><td>Cholinesterase inhibitors, FcRn blockers, complement inhibitors</td><td><button class="q" data-q="myasthenia">myasthenia</button></td></tr>
+    <tr><td>Neuropathic pain</td><td>Damaged nerves send pain signals without injury</td><td>Gabapentinoids, SNRIs, topical lidocaine</td><td><button class="q" data-q="neuralgia">neuralgia</button></td></tr>
+  </table></div>
+
+  <h3>Psychiatry in brief</h3>
+  <p>Psychiatric medicines act on the same neurotransmitters. Antidepressants (SSRIs, SNRIs) raise serotonin and norepinephrine. Antipsychotics mainly block dopamine and are used for schizophrenia and bipolar disorder. Stimulants raise dopamine and norepinephrine for ADHD. Benzodiazepines strengthen GABA for anxiety and seizures.</p>
+  <div class="note"><b>At JRS</b>Neurology and psychiatry include many controlled substances (stimulants, benzodiazepines, opioids, several antiseizure medicines), which need DEA-compliant storage and records. Antibodies, antisense products and gene therapies in this area are cold chain or frozen products.</div>
+</section>
+
+<section id="oncology">
+  <div class="kicker">Section 5</div>
+  <h2>Oncology</h2>
+  <p class="lead">Oncology is the study and treatment of cancer. It is the largest area of clinical research, and oncology trials are the most frequent users of comparator and combination products.</p>
+
+  <h3>Cancer basics</h3>
+  <p>Cancer starts when gene changes (mutations) let cells grow without control, avoid normal cell death and spread to other sites. Spread to distant organs is called metastasis.</p>
+  <ul>
+    <li><b>Solid tumors</b> form masses in organs such as the breast, lung, colon and prostate. <b>Hematologic cancers</b> arise in blood, bone marrow and lymph nodes: leukemia, lymphoma and multiple myeloma.</li>
+    <li><b>Stage</b> describes how far the cancer has spread, from I (localized) to IV (metastatic), using the TNM system: tumor size, lymph nodes, metastasis.</li>
+    <li><b>Biomarkers</b> are measurable features of a tumor that guide treatment. Examples: HER2 and hormone receptors in breast cancer, EGFR and ALK in lung cancer, BRCA in ovarian cancer, PD-L1 for immunotherapy.</li>
+    <li><b>Line of therapy</b> is the order of treatments: first-line, second-line and so on. <b>Adjuvant</b> therapy is given after surgery; <b>neoadjuvant</b> before it.</li>
+  </ul>
+
+  <h3>The main types of cancer medicine</h3>
+  <figure><svg viewBox="0 0 850 318" role="img" aria-label="Where the main types of cancer medicine act on a cancer cell"><circle cx="190" cy="175" r="105" class="fas sa"/><circle cx="190" cy="192" r="38" class="fbg sa"/><text x="190" y="202" text-anchor="middle" class="tb">DNA</text><text x="190" y="262" text-anchor="middle" class="tm">cancer cell</text><rect x="184" y="52" width="12" height="38" class="fb"/><path d="M190 50V34M190 36L176 18M190 36L204 18" class="sg" style="stroke-width:5"/><rect x="204" y="100" width="28" height="13" rx="6.5" class="fg"/><rect x="68" y="169" width="38" height="12" class="fb"/><path d="M66 175H50M52 175L38 162M52 175L38 188" class="sg" style="stroke-width:5"/><circle cx="36" cy="160" r="5" class="fa"/><circle cx="36" cy="190" r="5" class="fa"/><circle cx="335" cy="268" r="42" class="fbs sb"/><text x="335" y="273" text-anchor="middle" class="tb">T cell</text><line x1="283" y1="232" x2="301" y2="246" class="sb" style="stroke-width:6"/><circle cx="162" cy="166" r="11" class="fb"/><text x="162" y="170.5" text-anchor="middle" class="tw tb">1</text><circle cx="226" cy="26" r="11" class="fb"/><text x="226" y="30.5" text-anchor="middle" class="tw tb">2</text><circle cx="252" cy="107" r="11" class="fb"/><text x="252" y="111.5" text-anchor="middle" class="tw tb">3</text><circle cx="36" cy="132" r="11" class="fb"/><text x="36" y="136.5" text-anchor="middle" class="tw tb">4</text><circle cx="312" cy="214" r="11" class="fb"/><text x="312" y="218.5" text-anchor="middle" class="tw tb">5</text><circle cx="440" cy="40" r="11" class="fb"/><text x="440" y="44.5" text-anchor="middle" class="tw tb">1</text><text x="462" y="45" class="tb">Chemotherapy</text><text x="462" y="64" class="tm">Damages DNA or blocks cell division.</text><circle cx="440" cy="98" r="11" class="fb"/><text x="440" y="102.5" text-anchor="middle" class="tw tb">2</text><text x="462" y="103" class="tb">Monoclonal antibody</text><text x="462" y="122" class="tm">Binds a target on the cell surface, such as HER2 or CD20.</text><circle cx="440" cy="156" r="11" class="fb"/><text x="440" y="160.5" text-anchor="middle" class="tw tb">3</text><text x="462" y="161" class="tb">Kinase inhibitor</text><text x="462" y="180" class="tm">A tablet that blocks the growth signal inside the cell.</text><circle cx="440" cy="214" r="11" class="fb"/><text x="440" y="218.5" text-anchor="middle" class="tw tb">4</text><text x="462" y="219" class="tb">Antibody-drug conjugate</text><text x="462" y="238" class="tm">An antibody that carries chemotherapy to the cell.</text><circle cx="440" cy="272" r="11" class="fb"/><text x="440" y="276.5" text-anchor="middle" class="tw tb">5</text><text x="462" y="277" class="tb">Checkpoint inhibitor</text><text x="462" y="296" class="tm">Releases the PD-1 brake so the T cell can attack.</text></svg><figcaption>Five ways to attack a cancer cell. Modern regimens often combine two or more of them.</figcaption></figure>
+  <div class="tw"><table>
+    <tr><th>Type</th><th>How it works</th><th>Examples</th><th>Directory</th></tr>
+    <tr><td>Cytotoxic chemotherapy</td><td>Kills fast-dividing cells by damaging DNA or blocking cell division. Also harms healthy fast-dividing cells, causing hair loss, nausea and low blood counts.</td><td>cisplatin, paclitaxel, doxorubicin</td><td><button class="q" data-q="platinum">platinum</button> <button class="q" data-q="taxane">taxane</button></td></tr>
+    <tr><td>Hormonal therapy</td><td>Blocks the hormones that feed breast and prostate cancers.</td><td>tamoxifen, letrozole, enzalutamide</td><td><button class="q" data-q="aromatase">aromatase</button> <button class="q" data-q="androgen">androgen</button></td></tr>
+    <tr><td>Targeted small molecules</td><td>Tablets or capsules that block one specific abnormal protein inside the cancer cell.</td><td>imatinib, osimertinib, palbociclib</td><td><button class="q" data-q="kinase inhibitor">kinase inhibitor</button></td></tr>
+    <tr><td>Monoclonal antibodies</td><td>Lab-made antibodies that bind a target on the cancer cell surface or its blood supply.</td><td>trastuzumab, rituximab, bevacizumab</td><td><button class="q" data-q="monoclonal antibody oncology">antibodies</button></td></tr>
+    <tr><td>Antibody-drug conjugates (ADCs)</td><td>An antibody that carries a chemotherapy payload straight to the cancer cell.</td><td>trastuzumab deruxtecan, enfortumab vedotin</td><td><button class="q" data-q="antibody-drug conjugate">ADC</button></td></tr>
+    <tr><td>Immune checkpoint inhibitors</td><td>Release the brakes (PD-1, PD-L1, CTLA-4) that stop T cells from attacking the tumor.</td><td>pembrolizumab, nivolumab</td><td><button class="q" data-q="checkpoint">checkpoint</button></td></tr>
+    <tr><td>Bispecific antibodies</td><td>Bind a cancer cell and a T cell at once, bringing them together.</td><td>blinatumomab, teclistamab</td><td><button class="q" data-q="bispecific">bispecific</button></td></tr>
+    <tr><td>CAR T-cell therapy</td><td>The patient's own T cells are collected, engineered to recognize the cancer, and infused back.</td><td>tisagenlecleucel, axicabtagene ciloleucel</td><td><button class="q" data-q="CAR T-cell">CAR-T</button></td></tr>
+    <tr><td>Supportive care</td><td>Does not treat the cancer. Manages side effects such as nausea, low white cells and anemia.</td><td>ondansetron, pegfilgrastim, epoetin alfa</td><td><button class="q" data-q="G-CSF">G-CSF</button> <button class="q" data-q="antiemetic">antiemetic</button></td></tr>
+  </table></div>
+
+  <h3>How oncology trials measure success</h3>
+  <div class="tw"><table>
+    <tr><th>Endpoint</th><th>Meaning</th></tr>
+    <tr><td>Overall survival (OS)</td><td>Time from starting treatment until death from any cause. The strongest endpoint.</td></tr>
+    <tr><td>Progression-free survival (PFS)</td><td>Time until the cancer grows or the patient dies.</td></tr>
+    <tr><td>Objective response rate (ORR)</td><td>Share of patients whose tumors shrink by a set amount, judged by RECIST criteria.</td></tr>
+    <tr><td>Complete response (CR)</td><td>No detectable cancer remains.</td></tr>
+  </table></div>
+  <div class="note"><b>At JRS</b>New cancer drugs are usually tested against, or added to, the current standard of care, so oncology studies need large volumes of commercial comparators with long remaining shelf life. Many are hazardous drugs that need protective handling. Most antibodies are stored at 2 to 8°C, and cell and gene therapies are kept in ultra-low or cryogenic storage.</div>
+</section>
+
+<section id="immunology">
+  <div class="kicker">Section 6</div>
+  <h2>Immunology</h2>
+  <p class="lead">The immune system defends the body against infection and abnormal cells. Immunology medicines either calm an immune system that attacks the body or strengthen one that is too weak.</p>
+
+  <h3>Two arms of defense</h3>
+  <div class="cards">
+    <div class="card"><b>Innate immunity</b><p>Fast and non-specific. Skin and mucous barriers, neutrophils, macrophages, natural killer cells and the complement system respond within minutes to hours.</p></div>
+    <div class="card"><b>Adaptive immunity</b><p>Slower, specific and with memory. B cells make antibodies. T cells kill infected cells and direct the response. Vaccines train this arm.</p></div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>Building block</th><th>What it does</th></tr>
+    <tr><td>Antigen</td><td>Any substance the immune system recognizes, such as a piece of a virus.</td></tr>
+    <tr><td>Antibody (immunoglobulin)</td><td>A Y-shaped protein made by B cells that binds one specific antigen. Classes include IgG (most common in blood) and IgE (allergy).</td></tr>
+    <tr><td>B cell</td><td>Produces antibodies. Carries the CD20 marker targeted by rituximab and ocrelizumab.</td></tr>
+    <tr><td>T cell</td><td>Helper T cells coordinate; cytotoxic T cells kill. Checkpoint inhibitors and CAR-T therapy work through T cells.</td></tr>
+    <tr><td>Cytokine</td><td>A signaling protein that immune cells use to communicate. Many biologics block one cytokine.</td></tr>
+    <tr><td>Complement</td><td>A cascade of blood proteins that punctures cells and drives inflammation. Blocked by C5 inhibitors.</td></tr>
+  </table></div>
+
+  <figure><svg viewBox="0 0 850 286" role="img" aria-label="The parts of an antibody"><rect x="176" y="150" width="14" height="120" rx="5" class="fb"/><rect x="194" y="150" width="14" height="120" rx="5" class="fb"/><g transform="translate(183,158) rotate(-35)"><rect x="-7" y="-112" width="14" height="112" rx="5" class="fb"/><rect x="-7" y="-112" width="14" height="30" rx="5" class="fa"/></g><g transform="translate(169,168) rotate(-35)"><rect x="-6" y="-112" width="12" height="60" rx="5" class="fg"/><rect x="-6" y="-112" width="12" height="30" rx="5" class="fa"/></g><g transform="translate(201,158) rotate(35)"><rect x="-7" y="-112" width="14" height="112" rx="5" class="fb"/><rect x="-7" y="-112" width="14" height="30" rx="5" class="fa"/></g><g transform="translate(215,168) rotate(35)"><rect x="-6" y="-112" width="12" height="60" rx="5" class="fg"/><rect x="-6" y="-112" width="12" height="30" rx="5" class="fa"/></g><circle cx="104" cy="42" r="9" class="fbg sk"/><circle cx="280" cy="42" r="9" class="fbg sk"/><text x="192" y="30" text-anchor="middle" class="tm">target (antigen)</text><line x1="140" y1="30" x2="116" y2="38" class="sl"/><line x1="244" y1="30" x2="268" y2="38" class="sl"/><circle cx="74" cy="66" r="11" class="fb"/><text x="74" y="70.5" text-anchor="middle" class="tw tb">1</text><circle cx="282" cy="120" r="11" class="fb"/><text x="282" y="124.5" text-anchor="middle" class="tw tb">2</text><circle cx="236" cy="222" r="11" class="fb"/><text x="236" y="226.5" text-anchor="middle" class="tw tb">3</text><circle cx="440" cy="70" r="11" class="fb"/><text x="440" y="74.5" text-anchor="middle" class="tw tb">1</text><text x="462" y="75" class="tb">Variable tips</text><text x="462" y="94" class="tm">Unique to each antibody. They decide what it binds.</text><circle cx="440" cy="142" r="11" class="fb"/><text x="440" y="146.5" text-anchor="middle" class="tw tb">2</text><text x="462" y="147" class="tb">Fab arms</text><text x="462" y="166" class="tm">The two arms that grip the target.</text><circle cx="440" cy="214" r="11" class="fb"/><text x="440" y="218.5" text-anchor="middle" class="tw tb">3</text><text x="462" y="219" class="tb">Fc stem</text><text x="462" y="238" class="tm">Signals immune cells. Gives the antibody its long half-life.</text></svg><figcaption>An antibody is a Y-shaped protein. Heavy chains are blue, light chains green, and the target-binding tips amber. A monoclonal antibody medicine is millions of identical copies of one antibody.</figcaption></figure>
+  <h3>When the immune system goes wrong</h3>
+  <ul>
+    <li><b>Autoimmune disease</b>: the system attacks the body's own tissue. Rheumatoid arthritis, psoriasis, Crohn's disease, ulcerative colitis, lupus, multiple sclerosis.</li>
+    <li><b>Allergy and hypersensitivity</b>: an excessive response to a harmless substance. Asthma, eczema, food allergy, anaphylaxis.</li>
+    <li><b>Immunodeficiency</b>: the system is too weak, from birth or from disease or treatment. Treated with immune globulin.</li>
+    <li><b>Transplant rejection</b>: the system attacks a donated organ. Prevented with immunosuppressants.</li>
+  </ul>
+
+  <h3>Targets and the medicines that hit them</h3>
+  <div class="tw"><table>
+    <tr><th>Target</th><th>Role in disease</th><th>Medicines</th><th>Used in</th><th>Directory</th></tr>
+    <tr><td>TNF</td><td>Master inflammation signal</td><td>adalimumab, etanercept, infliximab</td><td>Rheumatoid arthritis, psoriasis, Crohn's disease, colitis</td><td><button class="q" data-q="TNF inhibitor">TNF</button></td></tr>
+    <tr><td>IL-6</td><td>Joint and blood vessel inflammation</td><td>tocilizumab, sarilumab</td><td>Rheumatoid arthritis, giant cell arteritis</td><td><button class="q" data-q="IL-6">IL-6</button></td></tr>
+    <tr><td>IL-12 and IL-23</td><td>Skin and gut inflammation</td><td>ustekinumab, guselkumab, risankizumab</td><td>Psoriasis, Crohn's disease, colitis</td><td><button class="q" data-q="IL-23">IL-23</button></td></tr>
+    <tr><td>IL-17</td><td>Skin and spine inflammation</td><td>secukinumab, ixekizumab</td><td>Psoriasis, ankylosing spondylitis</td><td><button class="q" data-q="IL-17A">IL-17</button></td></tr>
+    <tr><td>IL-4, IL-13, IL-5, IgE, TSLP</td><td>Allergic (type 2) inflammation</td><td>dupilumab, mepolizumab, omalizumab, tezepelumab</td><td>Eczema, asthma, nasal polyps</td><td><button class="q" data-q="asthma monoclonal">type 2</button></td></tr>
+    <tr><td>JAK enzymes</td><td>Relay cytokine signals inside the cell</td><td>tofacitinib, upadacitinib, baricitinib</td><td>Rheumatoid arthritis, colitis, eczema</td><td><button class="q" data-q="JAK inhibitor">JAK</button></td></tr>
+    <tr><td>CD20 on B cells</td><td>B cells drive antibody-led disease</td><td>rituximab, ocrelizumab</td><td>Rheumatoid arthritis, multiple sclerosis, lymphoma</td><td><button class="q" data-q="CD20">CD20</button></td></tr>
+    <tr><td>Calcineurin</td><td>Activates T cells</td><td>tacrolimus, cyclosporine</td><td>Organ transplant</td><td><button class="q" data-q="calcineurin">calcineurin</button></td></tr>
+  </table></div>
+  <p>Older oral medicines such as methotrexate, hydroxychloroquine, sulfasalazine and leflunomide are called conventional DMARDs (disease-modifying antirheumatic drugs). They are usually tried before biologics.</p>
+  <p><b>Immunogenicity</b> is the tendency of a protein medicine to trigger antibodies against itself (anti-drug antibodies). It can reduce the medicine's effect and is one reason biologics are tested and manufactured so tightly.</p>
+  <div class="note"><b>At JRS</b>Immunology is where most biosimilars exist. A study may require the reference product from a specific market (US-licensed Humira is not the same sourcing request as EU-approved Humira), and the presentation matters: pen, prefilled syringe, vial, concentration and citrate-free versions are all distinct.</div>
+</section>
+
+<style>#btable td:first-child{font-weight:600;white-space:nowrap}#btable .sm{color:var(--ink-2);font-weight:400;display:block;font-size:13px}#btable li{margin:2px 0}</style>
+<section id="biologics">
+  <div class="kicker">Section 7</div>
+  <h2>Biologics and biosimilars</h2>
+  <p class="lead">A biologic is a medicine made by or from living cells. Biologics are large, complex and fragile compared with conventional chemical drugs, and that drives how they are regulated, named, copied and stored.</p>
+
+  <h3>Small molecules and biologics compared</h3>
+  <div class="tw"><table>
+    <tr><th></th><th>Small-molecule drug</th><th>Biologic</th></tr>
+    <tr><td>Made by</td><td>Chemical synthesis</td><td>Living cells (bacteria, yeast, mammalian cells) or human plasma</td></tr>
+    <tr><td>Size</td><td>Small. Aspirin has 21 atoms.</td><td>Very large. An antibody has about 25,000 atoms.</td></tr>
+    <tr><td>Structure</td><td>Simple and fully defined</td><td>Complex, with natural batch-to-batch variation</td></tr>
+    <tr><td>Usual route</td><td>Oral</td><td>Injection or infusion, because digestion would destroy the protein</td></tr>
+    <tr><td>Storage</td><td>Mostly room temperature</td><td>Mostly refrigerated at 2 to 8°C; some frozen or cryogenic</td></tr>
+    <tr><td>US approval</td><td>New Drug Application (NDA)</td><td>Biologics License Application (BLA)</td></tr>
+    <tr><td>Copy version</td><td>Generic, approved through an ANDA</td><td>Biosimilar, approved through a 351(k) BLA</td></tr>
+    <tr><td>FDA reference list</td><td>Orange Book</td><td>Purple Book</td></tr>
+  </table></div>
+
+  <figure><svg viewBox="0 0 760 204" role="img" aria-label="Relative size of a small molecule, insulin and an antibody"><circle cx="110" cy="100" r="6" class="fb"/><circle cx="330" cy="100" r="19" class="fg"/><circle cx="590" cy="92" r="56" class="fb" fill-opacity=".8"/><text x="110" y="176" text-anchor="middle" class="tb">Aspirin</text><text x="110" y="194" text-anchor="middle" class="tm">180 daltons</text><text x="330" y="176" text-anchor="middle" class="tb">Insulin</text><text x="330" y="194" text-anchor="middle" class="tm">about 5,800 daltons</text><text x="590" y="176" text-anchor="middle" class="tb">Monoclonal antibody</text><text x="590" y="194" text-anchor="middle" class="tm">about 150,000 daltons</text></svg><figcaption>Approximate relative size. An antibody weighs about 800 times as much as an aspirin molecule, which is why biologics cannot be made by simple chemistry or swallowed as tablets.</figcaption></figure>
+  <h3>Types of biologic</h3>
+  <div class="cards">
+    <div class="card"><b>Monoclonal antibodies</b><p>Identical antibodies against one target. adalimumab, pembrolizumab.</p></div>
+    <div class="card"><b>Fusion proteins</b><p>A receptor joined to an antibody fragment. etanercept, aflibercept.</p></div>
+    <div class="card"><b>Hormones and growth factors</b><p>insulin, somatropin, filgrastim, epoetin alfa.</p></div>
+    <div class="card"><b>Antibody-drug conjugates</b><p>An antibody linked to a chemotherapy payload. trastuzumab deruxtecan.</p></div>
+    <div class="card"><b>Vaccines</b><p>Train the adaptive immune system against an infection.</p></div>
+    <div class="card"><b>Blood and plasma products</b><p>Immune globulin, clotting factors, albumin.</p></div>
+    <div class="card"><b>Cell therapies</b><p>Living cells given as treatment, such as CAR-T. Stored in vapor-phase liquid nitrogen.</p></div>
+    <div class="card"><b>Gene therapies</b><p>Deliver a working gene, often with a viral vector. Usually stored frozen at ultra-low temperature.</p></div>
+  </div>
+
+  <h3>Generic and biosimilar are not the same thing</h3>
+  <div class="tw"><table>
+    <tr><th></th><th>Generic</th><th>Biosimilar</th></tr>
+    <tr><td>Copies a</td><td>Small-molecule brand drug (the reference listed drug)</td><td>Biologic (the reference product)</td></tr>
+    <tr><td>Standard</td><td>Same active ingredient, strength, form and route; bioequivalent</td><td>Highly similar, with no clinically meaningful differences in safety, purity and potency</td></tr>
+    <tr><td>Evidence</td><td>Bioequivalence study</td><td>Extensive analytical comparison, plus pharmacokinetic and often clinical studies</td></tr>
+    <tr><td>Name</td><td>Same generic name</td><td>Core name plus a four-letter suffix, such as adalimumab-atto, and its own brand name</td></tr>
+    <tr><td>Pharmacy substitution</td><td>Routine when rated equivalent in the Orange Book</td><td>Only for biosimilars designated <b>interchangeable</b>, subject to state law</td></tr>
+  </table></div>
+  <p>An <b>interchangeable biosimilar</b> meets extra requirements so a pharmacist may substitute it for the reference product without asking the prescriber. The designation is product-specific and changes over time. Check the Purple Book for the current status of any product.</p>
+
+  <h3>FDA-approved biosimilars by reference product</h3>
+  <p>All <span id="nbio"></span> biosimilar approvals on the FDA list as of 16 December 2026. Approval does not always mean the product has launched.</p>
+  <div class="tw"><table id="btable"><thead><tr><th>Reference product</th><th>Biosimilars (nonproprietary name, approval)</th></tr></thead><tbody></tbody></table></div>
+
+  <div class="note"><b>At JRS</b>Proteins are damaged by heat, freezing, shaking and light. Keep refrigerated biologics at 2 to 8°C, never freeze them unless the label says so, keep them in the original carton, and record and report every temperature excursion. A biosimilar is never a substitute for the reference product on a comparator order unless the sponsor has specified it.</div>
+</section>
+
+<section id="regulation">
+  <div class="kicker">Section 8</div>
+  <h2>Regulation and handling basics</h2>
+  <p class="lead">The US Food and Drug Administration (FDA) decides which medicines may be sold in the United States and for which uses. These are the terms you will meet on labels, orders and quality documents.</p>
+
+  <h3>Approval pathways</h3>
+  <div class="tw"><table>
+    <tr><th>Pathway</th><th>For</th><th>Notes</th></tr>
+    <tr><td>NDA, 505(b)(1)</td><td>New small-molecule drugs</td><td>Full safety and efficacy data from the sponsor</td></tr>
+    <tr><td>NDA, 505(b)(2)</td><td>Modified versions of existing drugs</td><td>New form, strength, route or combination; relies partly on existing data</td></tr>
+    <tr><td>ANDA, 505(j)</td><td>Generics</td><td>Must show bioequivalence to the reference listed drug (RLD)</td></tr>
+    <tr><td>BLA, 351(a)</td><td>New biologics</td><td>Full data package for a biologic</td></tr>
+    <tr><td>BLA, 351(k)</td><td>Biosimilars</td><td>Must show biosimilarity to the reference product</td></tr>
+    <tr><td>OTC monograph</td><td>Non-prescription medicines</td><td>Marketed under standard conditions without individual approval</td></tr>
+  </table></div>
+
+  <h3>Clinical trial phases</h3>
+  <div class="cards">
+    <div class="card"><b>Phase 1</b><p>First use in people. Small groups. Tests safety and dose.</p></div>
+    <div class="card"><b>Phase 2</b><p>Patients with the disease. Tests whether it works and refines the dose.</p></div>
+    <div class="card"><b>Phase 3</b><p>Large trials against placebo or a comparator. Confirms benefit and safety for approval.</p></div>
+    <div class="card"><b>Phase 4</b><p>After approval. Monitors long-term safety and new uses.</p></div>
+  </div>
+  <p>The <b>investigational medicinal product (IMP)</b> is the medicine being tested. A <b>comparator</b> is an approved product the IMP is tested against. A <b>placebo</b> looks identical but has no active ingredient. In a <b>blinded</b> trial, patients, and in double-blind trials also investigators, do not know who receives which, so labels and packs must not reveal it.</p>
+
+  <h3>Reading a National Drug Code (NDC)</h3>
+  <p>Every marketed US drug package carries an NDC. It has 10 digits in three segments.</p>
+  <figure style="max-width:560px"><svg viewBox="0 0 630 132" role="img" aria-label="The three segments of a National Drug Code"><text x="120" y="56" text-anchor="middle" class="tndc fb">0071</text><path d="M50 70v10h140v-10" class="sk"/><text x="120" y="104" text-anchor="middle" class="tb">Labeler</text><text x="120" y="122" text-anchor="middle" class="tm">who markets it</text><text x="330" y="56" text-anchor="middle" class="tndc fg">0155</text><path d="M260 70v10h140v-10" class="sk"/><text x="330" y="104" text-anchor="middle" class="tb">Product</text><text x="330" y="122" text-anchor="middle" class="tm">drug, strength, form</text><text x="510" y="56" text-anchor="middle" class="tndc fa">23</text><path d="M470 70v10h80v-10" class="sk"/><text x="510" y="104" text-anchor="middle" class="tb">Package</text><text x="510" y="122" text-anchor="middle" class="tm">pack size and type</text><text x="225" y="52" text-anchor="middle" class="tndc">-</text><text x="430" y="52" text-anchor="middle" class="tndc">-</text></svg><figcaption>An NDC read left to right: labeler, product, package.</figcaption></figure>
+  <div class="tw"><table>
+    <tr><th>Segment</th><th>Identifies</th><th>Example: 0071-0155-23</th></tr>
+    <tr><td>Labeler code</td><td>The manufacturer, repackager or distributor</td><td>0071</td></tr>
+    <tr><td>Product code</td><td>The drug, strength and dosage form</td><td>0155</td></tr>
+    <tr><td>Package code</td><td>The pack size and type</td><td>23</td></tr>
+  </table></div>
+  <p>Systems often store the NDC in an 11-digit 5-4-2 format by adding a leading zero to the short segment. Two packs of the same drug from different labelers, or in different pack sizes, have different NDCs. Under the Drug Supply Chain Security Act (DSCSA), prescription packs also carry a serialized 2D barcode with the product identifier, serial number, lot and expiry.</p>
+
+  <h3>Controlled substance schedules</h3>
+  <div class="tw"><table>
+    <tr><th>Schedule</th><th>Meaning</th><th>Examples</th></tr>
+    <tr><td>C-I</td><td>No accepted medical use in the US; high abuse potential</td><td>heroin, LSD</td></tr>
+    <tr><td>C-II</td><td>High abuse potential; accepted medical use</td><td>oxycodone, fentanyl, methylphenidate</td></tr>
+    <tr><td>C-III</td><td>Moderate potential</td><td>testosterone, ketamine, buprenorphine</td></tr>
+    <tr><td>C-IV</td><td>Lower potential</td><td>alprazolam, zolpidem, tramadol</td></tr>
+    <tr><td>C-V</td><td>Lowest potential</td><td>pregabalin, lacosamide</td></tr>
+  </table></div>
+  <p>The Drug Enforcement Administration (DEA) sets the schedules. Use the <button class="q" id="cslink" type="button">Controlled substance filter</button> in the directory to list them.</p>
+
+  <h3>Storage temperature terms</h3>
+  <div class="tw"><table>
+    <tr><th>Term</th><th>Range</th><th>Typical products</th></tr>
+    <tr><td>Controlled room temperature</td><td>20 to 25°C, with labeled excursions allowed between 15 and 30°C</td><td>Most tablets and capsules</td></tr>
+    <tr><td>Refrigerated (cold chain)</td><td>2 to 8°C</td><td>Insulins, antibodies, most vaccines</td></tr>
+    <tr><td>Frozen</td><td>Around -20°C</td><td>Some vaccines, plasma products, enzymes</td></tr>
+    <tr><td>Ultra-low</td><td>-60 to -80°C and below</td><td>Gene therapies, mRNA products, biological samples</td></tr>
+    <tr><td>Cryogenic</td><td>-150°C and below, vapor-phase liquid nitrogen</td><td>Cell therapies such as CAR-T</td></tr>
+  </table></div>
+  <figure><svg viewBox="0 0 806 156" role="img" aria-label="Storage temperature bands from cryogenic to room temperature"><rect x="8" y="8" width="150" height="140" rx="10" class="fb" fill-opacity="0.95"/><text x="83" y="48" text-anchor="middle" class="trng tw">Below -150°C</text><text x="83" y="76" text-anchor="middle" class="tb tw">Cryogenic</text><text x="83" y="108" text-anchor="middle" class="t12 tw">Cell therapies</text><text x="83" y="125" text-anchor="middle" class="t12 tw">such as CAR-T</text><rect x="168" y="8" width="150" height="140" rx="10" class="fb" fill-opacity="0.7"/><text x="243" y="48" text-anchor="middle" class="trng tw">-80°C</text><text x="243" y="76" text-anchor="middle" class="tb tw">Ultra-low</text><text x="243" y="108" text-anchor="middle" class="t12 tw">Gene therapies,</text><text x="243" y="125" text-anchor="middle" class="t12 tw">mRNA products</text><rect x="328" y="8" width="150" height="140" rx="10" class="fb" fill-opacity="0.35"/><text x="403" y="48" text-anchor="middle" class="trng ">-20°C</text><text x="403" y="76" text-anchor="middle" class="tb ">Frozen</text><text x="403" y="108" text-anchor="middle" class="t12 ">Some vaccines,</text><text x="403" y="125" text-anchor="middle" class="t12 ">plasma products</text><rect x="488" y="8" width="150" height="140" rx="10" class="fb" fill-opacity="0.16"/><text x="563" y="48" text-anchor="middle" class="trng ">2 to 8°C</text><text x="563" y="76" text-anchor="middle" class="tb ">Refrigerated</text><text x="563" y="108" text-anchor="middle" class="t12 ">Antibodies, insulins,</text><text x="563" y="125" text-anchor="middle" class="t12 ">most vaccines</text><rect x="648" y="8" width="150" height="140" rx="10" class="fas"/><text x="723" y="48" text-anchor="middle" class="trng ">20 to 25°C</text><text x="723" y="76" text-anchor="middle" class="tb ">Room temperature</text><text x="723" y="108" text-anchor="middle" class="t12 ">Most tablets</text><text x="723" y="125" text-anchor="middle" class="t12 ">and capsules</text></svg><figcaption>The storage ladder, coldest to warmest. The product label decides which band applies.</figcaption></figure>
+  <div class="note"><b>At JRS</b>The storage condition printed on the product label and the applicable JRS SOP always govern. Before any product is received, labeled or released, check the lot number, expiry date, storage condition and pack integrity against the order.</div>
+</section>
+
+<style>#gq{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:min(100%,360px)}#glist{margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}#glist div{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:14.5px}#glist b{display:block;color:var(--accent)}</style>
+<section id="glossary" style="border-bottom:0">
+  <div class="kicker">Reference</div>
+  <h2>Glossary</h2>
+  <p>Abbreviations and terms used across this module and in daily work.</p>
+  <input id="gq" type="search" placeholder="Filter terms" aria-label="Filter glossary terms" autocomplete="off">
+  <div id="glist"></div>
+  <p style="margin-top:36px;color:var(--ink-2);font-size:13.5px">Jupiter Research Services · internal training material · biosimilar list checked against the FDA biosimilar product list dated 16 December 2026 · review this module at least once a year.</p>
+</section>
+
+</main>
+</div>
+<script src="data.js"></script>
+<script>
+(function(){
+var D=window.JRS_DRUGS||[],B=window.JRS_BIOSIMILARS||[],$=function(i){return document.getElementById(i)};
+var TYPE={S:'Small molecule',B:'Biologic',P:'Peptide or oligonucleotide'};
+var state={q:'',area:'',type:'',gen:false,bio:false,cs:false,n:4};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+D.forEach(function(d){d.h=[d.g,d.br,d.c,d.a,d.u,TYPE[d.t],d.s||'',(d.bs||[]).map(function(b){return b[0]+' '+b[1]}).join(' '),d.bs?'biosimilar':'',d.gs==='Y'?'generic':''].join(' ').toLowerCase();d.w=d.g.toLowerCase().split(/[^a-z]+/)});
+var areas={};D.forEach(function(d){areas[d.a]=1});Object.keys(areas).sort().forEach(function(a){var o=document.createElement('option');o.value=a;o.textContent=a;$('area').appendChild(o)});
+$('ntotal').textContent=D.length;$('nbio').textContent=B.length;
+
+function match(d,toks){
+  for(var i=0;i<toks.length;i++){var t=toks[i];
+    if(t.charAt(0)==='-'&&t.length>2){var s=t.slice(1);if(!d.w.some(function(w){return w.length>s.length&&w.slice(-s.length)===s}))return false}
+    else if(d.h.indexOf(t)<0)return false}
+  return true}
+function score(d,q){var g=d.g.toLowerCase(),b=d.br.toLowerCase();if(!q)return 5;if(g===q)return 0;if(g.indexOf(q)===0)return 1;if(b.split(/, /).some(function(x){return x.indexOf(q)===0}))return 2;if(g.indexOf(q)>=0||b.indexOf(q)>=0)return 3;if(d.c.toLowerCase().indexOf(q)>=0)return 4;return 5}
+function card(d){
+  var gen,gp;
+  if(d.gs==='Y'){gen='Yes. FDA-approved generics are marketed.';gp='<span class="pill g">Generic available</span>'}
+  else if(d.gs==='N'){gen='No generic yet. Brand only.';gp='<span class="pill n">Brand only</span>'}
+  else if(d.gs==='V'){gen=(d.gn?esc(d.gn)+'. ':'Status is changing. ')+'Confirm in the Orange Book.';gp='<span class="pill a">Generic: verify</span>'}
+  else{gen='Not applicable. Biologics have biosimilars, not generics.';gp=''}
+  var bio;
+  if(d.bs)bio='<ul class="bs">'+d.bs.map(function(b){return '<li><b>'+esc(b[0])+'</b> <span>('+esc(b[1])+', '+esc(b[2])+')</span></li>'}).join('')+'</ul>';
+  else bio=d.t==='B'?'None FDA approved yet.':'Not applicable. This is not a biologic.';
+  return '<article class="drug"><h3>'+esc(d.g)+'</h3>'+(d.br?'<div class="br">Brand names: '+esc(d.br)+'</div>':'')+
+   '<div class="pills"><span class="pill">'+esc(d.a)+'</span><span class="pill n">'+TYPE[d.t]+'</span>'+gp+(d.bs?'<span class="pill g">'+d.bs.length+' biosimilar'+(d.bs.length>1?'s':'')+'</span>':'')+(d.s?'<span class="pill a">Controlled: '+esc(d.s)+'</span>':'')+'</div>'+
+   '<dl><dt>Class</dt><dd>'+esc(d.c)+'</dd><dt>Approved use</dt><dd>'+esc(d.u)+'</dd><dt>Generic</dt><dd>'+gen+'</dd><dt>Biosimilars</dt><dd>'+bio+'</dd></dl>'+
+   '<a class="src" href="https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&amp;query='+encodeURIComponent(d.g.split(/[\/(]/)[0].trim())+'">Open the current FDA label on DailyMed</a></article>'}
+function render(){
+  var q=state.q.trim().toLowerCase(),toks=q.split(/\s+/).filter(Boolean);
+  var r=D.filter(function(d){return(!state.area||d.a===state.area)&&(!state.type||d.t===state.type)&&(!state.gen||d.gs==='Y')&&(!state.bio||d.bs)&&(!state.cs||d.s)&&match(d,toks)});
+  r.sort(function(a,b){return score(a,q)-score(b,q)||a.g.localeCompare(b.g)});
+  var filtered=q||state.area||state.type||state.gen||state.bio||state.cs;
+  $('count').textContent=r.length?(filtered?r.length+' of '+D.length+' medicines match':D.length+' medicines, A to Z'):'No match in this directory. Check the spelling, or search the official FDA sources below.';
+  $('results').innerHTML=r.slice(0,state.n).map(card).join('');
+  var left=r.length-state.n;$('more').hidden=left<=0;if(left>0)$('more').textContent='Show '+Math.min(15,left)+' more ('+left+' remaining)';
+  $('q').value=state.q;$('area').value=state.area;$('type').value=state.type;$('fgen').checked=state.gen;$('fbio').checked=state.bio;$('fcs').checked=state.cs}
+function set(p,jump){for(var k in p)state[k]=p[k];if(!('n' in p))state.n=4;render();if(jump)$('directory').scrollIntoView()}
+$('q').addEventListener('input',function(){state.q=this.value;state.n=4;var v=this.value;render();this.value=v});
+$('area').addEventListener('change',function(){set({area:this.value})});
+$('type').addEventListener('change',function(){set({type:this.value})});
+$('fgen').addEventListener('change',function(){set({gen:this.checked})});
+$('fbio').addEventListener('change',function(){set({bio:this.checked})});
+$('fcs').addEventListener('change',function(){set({cs:this.checked})});
+$('more').addEventListener('click',function(){set({n:state.n+15})});
+$('clear').addEventListener('click',function(){set({q:'',area:'',type:'',gen:false,bio:false,cs:false})});
+$('cslink').addEventListener('click',function(){set({q:'',area:'',type:'',gen:false,bio:false,cs:true},true)});
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-q],button[data-area]');if(!b)return;
+  var reset={q:'',area:'',type:'',gen:false,bio:false,cs:false};
+  if(b.dataset.area)reset.area=b.dataset.area;else reset.q=b.dataset.q;set(reset,true)});
+
+// biosimilars by reference product
+var groups={},order=[];B.forEach(function(b){if(!groups[b.ref]){groups[b.ref]={mol:b.mol,items:[]};order.push(b.ref)}groups[b.ref].items.push(b)});
+order.sort(function(a,b){return groups[b].items.length-groups[a].items.length||a.localeCompare(b)});
+$('btable').tBodies[0].innerHTML=order.map(function(r){var g=groups[r];return '<tr><td>'+esc(r)+'<span class="sm">'+esc(g.mol)+' · '+g.items.length+'</span></td><td><ul class="bs">'+g.items.map(function(b){return '<li><b>'+esc(b.b)+'</b> <span>('+esc(b.inn)+', '+esc(b.d)+')</span></li>'}).join('')+'</ul></td></tr>'}).join('');
+
+// therapeutic area catalogue
+var C=window.JRS_CLASSES||[],I=window.JRS_INDICATIONS||[],cat={view:'c',area:'',q:''};
+var AORD=[];C.concat(I).forEach(function(r){if(AORD.indexOf(r[0])<0)AORD.push(r[0])});
+cat.area=AORD[0];$('nar').textContent=AORD.length;$('nin').textContent=I.length;$('ncl').textContent=C.length;
+$('achips').innerHTML=['All areas'].concat(AORD).map(function(a){return '<button type="button" class="q" data-cat="'+esc(a)+'">'+esc(a)+'</button>'}).join('');
+function rcat(){
+  var rows=cat.view==='c'?C:I,f=cat.q.trim().toLowerCase(),ft=f.split(/\s+/).filter(Boolean);
+  var r=rows.filter(function(x){var h=x.join(' ').toLowerCase();return(f||!cat.area||x[0]===cat.area)&&ft.every(function(t){return h.indexOf(t)>=0})});
+  $('atable').tHead.innerHTML=cat.view==='c'?'<tr><th>Drug class</th><th>How it works</th><th>Used for</th><th>Examples</th><th>Directory</th></tr>':'<tr><th>Indication</th><th>Medicine classes used</th><th>Directory</th></tr>';
+  var cols=cat.view==='c'?5:3,last='',out='';
+  r.forEach(function(x){if(x[0]!==last){last=x[0];out+='<tr class="ar"><td colspan="'+cols+'">'+esc(last)+'</td></tr>'}
+    out+='<tr>'+x.slice(1,-1).map(function(c){return '<td>'+esc(c)+'</td>'}).join('')+'<td><button type="button" class="q" data-q="'+esc(x[x.length-1])+'">View</button></td></tr>'});
+  $('atable').tBodies[0].innerHTML=out||'<tr><td colspan="'+cols+'">No match. Try a shorter word.</td></tr>';
+  $('acount').textContent=r.length+(cat.view==='c'?' drug classes':' indications')+(f?' matching in all areas':cat.area?' in '+cat.area:' in all areas');
+  $('vcls').setAttribute('aria-pressed',cat.view==='c');$('vind').setAttribute('aria-pressed',cat.view==='i');
+  [].forEach.call($('achips').children,function(b){var a=b.dataset.cat;b.setAttribute('aria-pressed',!f&&(a===cat.area||(a==='All areas'&&!cat.area)))})}
+$('vcls').addEventListener('click',function(){cat.view='c';rcat()});$('vind').addEventListener('click',function(){cat.view='i';rcat()});
+$('aq').addEventListener('input',function(){cat.q=this.value;rcat()});
+$('achips').addEventListener('click',function(e){var b=e.target.closest('button[data-cat]');if(!b)return;cat.area=b.dataset.cat==='All areas'?'':b.dataset.cat;cat.q='';$('aq').value='';rcat()});
+rcat();
+
+// glossary
+var G=[['ADC','Antibody-drug conjugate. An antibody carrying a chemotherapy payload.'],['ADME','Absorption, distribution, metabolism, excretion. The four stages of pharmacokinetics.'],['AE / SAE','Adverse event / serious adverse event.'],['ANDA','Abbreviated New Drug Application. The approval route for generics.'],['API','Active pharmaceutical ingredient. The substance that produces the effect.'],['Biosimilar','A biologic approved as highly similar to an already licensed reference product.'],['BLA','Biologics License Application. The approval route for biologics.'],['Blinding','Concealing which treatment a trial participant receives.'],['CAR-T','Chimeric antigen receptor T-cell therapy. A patient\'s T cells engineered to attack cancer.'],['cGMP','Current Good Manufacturing Practice. FDA quality rules for making medicines.'],['Cold chain','Unbroken temperature-controlled storage and transport, usually 2 to 8°C.'],['Comparator','An approved product used as the reference treatment in a clinical trial.'],['Cytokine','A signaling protein of the immune system, such as TNF or IL-6.'],['DEA','Drug Enforcement Administration. Regulates controlled substances.'],['DMARD','Disease-modifying antirheumatic drug.'],['Dosage form','The physical form of a medicine: tablet, capsule, vial, pen, patch.'],['DSCSA','Drug Supply Chain Security Act. US law requiring package-level tracing of prescription drugs.'],['Excipient','An inactive ingredient in a medicine, such as a filler or preservative.'],['Excursion','Any time a product is outside its labeled storage temperature range.'],['FDA','US Food and Drug Administration.'],['GDP','Good Distribution Practice. Quality rules for storing and transporting medicines.'],['Generic','A copy of a small-molecule brand drug with the same active ingredient, shown to be bioequivalent.'],['GxP','Collective term for good practice regulations: GMP, GDP, GCP, GLP.'],['Half-life','Time for the blood level of a drug to fall by half.'],['IMP','Investigational medicinal product. The medicine being tested in a trial.'],['Indication','The condition a medicine is approved to treat.'],['INN / USAN','International Nonproprietary Name / United States Adopted Name. The official generic name.'],['Interchangeable','A biosimilar a pharmacist may substitute for the reference product without prescriber approval, subject to state law.'],['Lot (batch)','A defined quantity of product made in one manufacturing run, identified by a lot number.'],['mAb','Monoclonal antibody.'],['MOA','Mechanism of action. How a medicine produces its effect.'],['NDA','New Drug Application. The approval route for new small-molecule drugs.'],['NDC','National Drug Code. The 10-digit identifier on every marketed US drug package.'],['Orange Book','FDA list of approved small-molecule drugs and their generic equivalents.'],['OTC','Over the counter. Sold without a prescription.'],['PD','Pharmacodynamics. What the drug does to the body.'],['PK','Pharmacokinetics. What the body does to the drug.'],['Placebo','A product with no active ingredient, made to look identical to the test medicine.'],['Purple Book','FDA list of licensed biologics, biosimilars and interchangeable products.'],['QP','Qualified Person. Certifies batches for release in the European Union.'],['Reference product','The originally licensed biologic that a biosimilar is compared with.'],['REMS','Risk Evaluation and Mitigation Strategy. An FDA-required safety program for certain medicines.'],['RLD','Reference listed drug. The brand product a generic is compared with.'],['Rx','Prescription only.'],['Standard of care','The treatment accepted as appropriate for a condition, often the comparator in trials.'],['TKI','Tyrosine kinase inhibitor. A class of targeted cancer medicines.'],['USP','United States Pharmacopeia. Sets public standards for medicine quality and storage definitions.']];
+function gl(){var f=$('gq').value.trim().toLowerCase();$('glist').innerHTML=G.filter(function(g){return!f||(g[0]+' '+g[1]).toLowerCase().indexOf(f)>=0}).map(function(g){return '<div><b>'+esc(g[0])+'</b>'+esc(g[1])+'</div>'}).join('')||'<p>No matching term.</p>'}
+$('gq').addEventListener('input',gl);gl();
+
+// side menu highlight
+var links=[].slice.call(document.querySelectorAll('#nav a'));
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)links.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)})})},{rootMargin:'-20% 0px -70% 0px'});document.querySelectorAll('main section').forEach(function(s){io.observe(s)})}
+
+// keep the search across page updates
+var hot=window.claude&&window.claude.hot;
+function start(d){if(d&&typeof d==='object'){['q','area','type'].forEach(function(k){if(typeof d[k]==='string')state[k]=d[k]});['gen','bio','cs'].forEach(function(k){state[k]=!!d[k]})}render()}
+if(hot&&hot.snapshot)hot.snapshot(function(){return{q:state.q,area:state.area,type:state.type,gen:state.gen,bio:state.bio,cs:state.cs}});
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
+})();
+</script>
+</body>
+</html>

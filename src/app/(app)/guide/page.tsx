@@ -269,6 +269,15 @@ const SECTIONS: Section[] = [
       <><L href="/forecast">Forecast</L> splits commit, best case and pipeline by owner, stage, account or month.</>,
     ],
   },
+  {
+    id: "medicines", icon: "file", title: "Medicines training",
+    intro: "How medicines work and a searchable drug directory. Everyone can open it, from the CRM or HRM menu.",
+    steps: [
+      <>Open <L href="/medicines">Medicines training</L> and work through the sections in its own menu: pharmacology, classes, therapeutic areas, biologics, regulation and the glossary.</>,
+      <>In the <strong>Drug directory</strong>, search by generic name, brand, class or condition, and filter by therapeutic area, product type, generic, biosimilars or controlled substance.</>,
+      <>Links to FDA sites open in a new tab. The module is for training and reference: check the current FDA label, the protocol or the SOP before a decision.</>,
+    ],
+  },
 ];
 
 /* ---------- HRM ---------- */

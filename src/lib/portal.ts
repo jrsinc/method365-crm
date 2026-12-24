@@ -19,7 +19,7 @@ export const HRM_PATHS = ["/hrm", "/departments", "/leave-requests", "/holidays"
 /** Pages both portals use: they keep whichever portal you came from. */
 export const SHARED_PATHS = [
   "/settings", "/profile", "/admin", "/access", "/audit-logs", "/search", "/tickets", "/forbidden",
-  "/backup", "/branding", "/change-reviews", "/organogram", "/guide",
+  "/backup", "/branding", "/change-reviews", "/organogram", "/guide", "/medicines",
 ];
 
 const under = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
