@@ -762,6 +762,22 @@ function migrate(db: DatabaseSync) {
     ]) add.run(crypto.randomUUID(), name, date, type, date);
     db.prepare("INSERT INTO settings (key, value) VALUES ('migr.holidays_usa_2027', '1')").run();
   }
+  // 2027 India holidays (once; skipped where a holiday for India or for all countries is already on that date).
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.holidays_india_2027'").get()) {
+    const add = db.prepare(`INSERT INTO hr_holidays (id, name, date, type, country)
+      SELECT ?, ?, ?, ?, 'India' WHERE NOT EXISTS (SELECT 1 FROM hr_holidays WHERE date = ? AND deactivated_at IS NULL
+        AND (country IS NULL OR country IN ('', 'All countries', 'India')))`);
+    for (const [date, name, type] of [
+      ["2027-01-01", "New Year's Day", "Public holiday"], ["2027-01-14", "Makara Sankranti", "Public holiday"],
+      ["2027-01-26", "Republic Day", "Public holiday"], ["2027-03-22", "Holi", "Public holiday"],
+      ["2027-03-23", "Dhuleti", "Public holiday"], ["2027-08-17", "Raksha Bandhan", "Public holiday"],
+      ["2027-08-25", "Janmashtami", "Public holiday"], ["2027-10-27", "Dhanteras", "Public holiday"],
+      ["2027-10-28", "Kali Chaudas", "Public holiday"], ["2027-10-29", "Deepavali", "Public holiday"],
+      ["2027-10-30", "Vikram Samvat New Year", "Public holiday"], ["2027-10-31", "Bhai Dooj", "Public holiday"],
+      ["2027-12-31", "New Year's Eve", "Company holiday"],
+    ]) add.run(crypto.randomUUID(), name, date, type, date);
+    db.prepare("INSERT INTO settings (key, value) VALUES ('migr.holidays_india_2027', '1')").run();
+  }
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migr.employee_to_user'").get()) {
     db.exec(`UPDATE users SET
       job_title = COALESCE(NULLIF(TRIM(job_title), ''), (SELECT e.job_title FROM hr_employees e WHERE e.user_id = users.id AND e.deactivated_at IS NULL AND TRIM(COALESCE(e.job_title, '')) <> '' ORDER BY e.created_at LIMIT 1)),
