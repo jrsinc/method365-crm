@@ -115,6 +115,17 @@ sudo ufw allow 'Nginx Full' && sudo ufw allow OpenSSH && sudo ufw enable
 
 Port 3001 stays private; only nginx (80/443) is open to the internet. You no longer need ngrok.
 
+### Training files (Playbook training)
+
+Videos, slides, PDFs and other training files are stored in `playbooks/` next to the database (`data/playbooks` by default).
+They go up in 4 MB pieces, so nginx needs no change. **They are not in the CRM's backups**: copy that folder yourself.
+
+To show PowerPoint and Word files inside the page (instead of a download), install LibreOffice once:
+
+```bash
+sudo apt-get install -y libreoffice-impress libreoffice-writer fonts-liberation
+```
+
 ## 6. After the first start
 
 1. Sign in as a Super Admin and check **Settings → Security**. It should say "Sign-in codes are emailed from crm@method365sign.com".

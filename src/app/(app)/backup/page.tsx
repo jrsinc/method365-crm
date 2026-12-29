@@ -24,7 +24,7 @@ export default async function BackupPage({ searchParams }: { searchParams: Promi
   return (
     <div className="max-w-5xl space-y-5">
       <PageHeader title="Backup & restore"
-        subtitle="A backup is a complete copy of the CRM: users, passwords, customers, quotes, products, settings and the logo." />
+        subtitle="A backup is a complete copy of the CRM: users, passwords, customers, quotes, products, settings and the logo. Training files other than web pages (videos, slides, PDFs) are not in it: keep your own copies." />
       {ok && <Notice tone="green">{ok}</Notice>}
       {err && <Notice tone="red">{err}</Notice>}
       {autoErr && <Notice tone="red">The last automatic backup failed: {autoErr}</Notice>}

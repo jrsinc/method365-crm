@@ -7,7 +7,8 @@ import { confirmEdit } from "../auth/reauth";
 import { audit } from "../audit";
 import { all, get, newId, run } from "../db";
 import { notify } from "../notify";
-import { canManagePlaybooks, readPlaybookUpload } from "../playbooks";
+import { deleteStored, takeUpload } from "../playbook-files";
+import { canManagePlaybooks } from "../playbooks";
 import { moduleLevel } from "../roles";
 import { nextNumber } from "../settings";
 
@@ -22,19 +23,26 @@ function tellEveryone(by: SessionUser, title: string, href: string) {
   }
 }
 
-/** Super Admin: add a playbook from an HTML file. */
+/** The file the form sent up in pieces (see api/hrm/playbook-upload), or undefined when none was chosen. */
+function uploaded(user: SessionUser, fd: FormData) {
+  const uploadId = s(fd, "upload_id", 40);
+  return uploadId ? takeUpload(user.id, uploadId, s(fd, "upload_name", 300), Number(fd.get("upload_size"))) : undefined;
+}
+
+/** Super Admin: add a playbook: a web page, slides, a video, a PDF or another training file. */
 export async function addPlaybook(fd: FormData) {
   const user = await requireUser();
   const back = "/training";
   if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only a Super Admin can add playbooks.");
   const title = s(fd, "title", 150);
   if (!title) go(back, "Give the playbook a title.");
-  const { html, name, size, error } = await readPlaybookUpload(fd.get("file"));
-  if (error) go(back, error);
+  const up = uploaded(user, fd);
+  if (!up?.file) go(back, up?.error ?? "Choose a file to add.");
+  const f = up!.file!;
   const id = newId();
-  run("INSERT INTO hr_playbooks (id, title, summary, html, size, file_name, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    id, title, s(fd, "summary", 500) || null, html!, size!, name!, user.id, user.id);
-  await audit(user, "playbook.add", "playbook", id, { title, file: name, size });
+  run("INSERT INTO hr_playbooks (id, title, summary, html, size, file_name, kind, mime, stored, created_by, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    id, title, s(fd, "summary", 500) || null, f.html, f.size, f.name, f.kind, f.mime, f.stored, user.id, user.id);
+  await audit(user, "playbook.add", "playbook", id, { title, file: f.name, type: f.kind, size: f.size });
   if (fd.get("notify") === "on") tellEveryone(user, `New playbook to read: ${title}`, `/training/${id}`);
   revalidatePath("/training");
   revalidatePath("/hrm");
@@ -46,19 +54,19 @@ export async function updatePlaybook(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/training/${id}`;
   if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only a Super Admin can change playbooks.");
-  const p = get<{ title: string; summary: string | null; version: number }>("SELECT title, summary, version FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
+  const p = get<{ title: string; summary: string | null; version: number; stored: string | null }>("SELECT title, summary, version, stored FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
   if (!p) go("/training", "That playbook no longer exists.");
   const title = s(fd, "title", 150);
   if (!title) go(back, "Give the playbook a title.");
   const summary = s(fd, "summary", 500) || null;
-  const file = fd.get("file");
-  const hasFile = !!file && typeof file !== "string" && file.size > 0;
-  if (hasFile) {
-    const { html, name, size, error } = await readPlaybookUpload(file);
-    if (error) go(back, error);
-    run("UPDATE hr_playbooks SET title = ?, summary = ?, html = ?, size = ?, file_name = ?, version = version + 1, updated_by = ?, updated_at = datetime('now') WHERE id = ?",
-      title, summary, html!, size!, name!, user.id, id);
-    await audit(user, "playbook.replace", "playbook", id, { title, file: name, size, version: { from: p!.version, to: p!.version + 1 } });
+  const up = uploaded(user, fd);
+  if (up?.error) go(back, up.error);
+  const f = up?.file;
+  if (f) {
+    run("UPDATE hr_playbooks SET title = ?, summary = ?, html = ?, size = ?, file_name = ?, kind = ?, mime = ?, stored = ?, version = version + 1, updated_by = ?, updated_at = datetime('now') WHERE id = ?",
+      title, summary, f.html, f.size, f.name, f.kind, f.mime, f.stored, user.id, id);
+    deleteStored(p!.stored);
+    await audit(user, "playbook.replace", "playbook", id, { title, file: f.name, type: f.kind, size: f.size, version: { from: p!.version, to: p!.version + 1 } });
     if (fd.get("notify") === "on") tellEveryone(user, `Playbook updated, please read it again: ${title}`, back);
   } else {
     run("UPDATE hr_playbooks SET title = ?, summary = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?", title, summary, user.id, id);
@@ -66,7 +74,7 @@ export async function updatePlaybook(id: string, fd: FormData) {
   }
   revalidatePath("/training");
   revalidatePath("/hrm");
-  go(back, hasFile ? `New copy uploaded (version ${p!.version + 1}). Everyone is asked to read it again.` : "Saved.", true);
+  go(back, f ? `New copy uploaded (version ${p!.version + 1}). Everyone is asked to read it again.` : "Saved.", true);
 }
 
 /** Super Admin: remove a playbook. Needs the password; recorded in the audit trail. */
@@ -74,10 +82,11 @@ export async function removePlaybook(id: string, fd: FormData) {
   const user = await requireUser();
   const back = `/training/${id}`;
   if (blocked(user) || !canManagePlaybooks(user)) go(back, "Only a Super Admin can remove playbooks.");
-  const p = get<{ title: string }>("SELECT title FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
+  const p = get<{ title: string; stored: string | null }>("SELECT title, stored FROM hr_playbooks WHERE id = ? AND deactivated_at IS NULL", id);
   if (!p) go("/training", "That playbook no longer exists.");
   if (!(await confirmEdit(user, fd.get("$confirm_password"), "playbook", id))) go(back, "Not removed: that password isn't right.");
   run("UPDATE hr_playbooks SET deactivated_at = datetime('now') WHERE id = ?", id);
+  deleteStored(p!.stored);
   await audit(user, "playbook.remove", "playbook", id, { title: p!.title });
   revalidatePath("/training");
   revalidatePath("/hrm");

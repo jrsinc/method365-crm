@@ -1,19 +1,19 @@
 import "server-only";
 import { all, get } from "./db";
 import type { SessionUser } from "./auth/session";
+import type { PlaybookKind } from "./playbook-types";
 
 /**
- * Playbook training. A Super Admin uploads a playbook as one self-contained HTML page; everyone with the module reads it
- * inside the HRM and confirms they've read it. Uploading a new copy raises the version, so people confirm again.
- * The page is shown in a sandboxed frame (its own scripts run, but it can't touch the HRM or the sign-in).
+ * Playbook training. A Super Admin uploads a playbook: a self-contained HTML page, or slides, a video, a PDF or another file
+ * (see playbook-types.ts). Everyone with the module opens it inside the HRM and confirms. Uploading a new copy raises the
+ * version, so people confirm again. An HTML page is shown in a sandboxed frame (its own scripts run, but it can't touch the HRM or the sign-in).
  */
-export const MAX_PLAYBOOK_BYTES = 5 * 1024 * 1024;
-
 /** Only a Super Admin adds, replaces and removes playbooks and sees who has read them. */
 export const canManagePlaybooks = (user: SessionUser) => user.role === "SUPER_ADMIN";
 
 export type Playbook = {
   id: string; title: string; summary: string | null; size: number; version: number; file_name: string | null;
+  kind: PlaybookKind; stored: string | null;
   created_at: string; updated_at: string; updated_by_name: string | null;
 };
 export type PlaybookWithRead = Playbook & { read_version: number | null; read_at: string | null };
@@ -23,7 +23,7 @@ export const playbookState = (p: { version: number; read_version: number | null 
 
 export function playbooksFor(userId: string): PlaybookWithRead[] {
   return all<PlaybookWithRead>(
-    `SELECT p.id, p.title, p.summary, p.size, p.version, p.file_name, p.created_at, p.updated_at, u.name updated_by_name,
+    `SELECT p.id, p.title, p.summary, p.size, p.version, p.file_name, p.kind, p.stored, p.created_at, p.updated_at, u.name updated_by_name,
             r.version read_version, r.read_at
        FROM hr_playbooks p LEFT JOIN users u ON u.id = p.updated_by
        LEFT JOIN hr_playbook_reads r ON r.playbook_id = p.id AND r.user_id = ?
@@ -55,16 +55,3 @@ export function readCounts(): Record<string, number> {
 }
 
 export const activePeople = () => get<{ n: number }>("SELECT COUNT(*) n FROM users WHERE active = 1 AND is_system = 0")?.n ?? 0;
-
-/** Checks an uploaded playbook: an HTML page, UTF-8, at most 5 MB. */
-export async function readPlaybookUpload(file: FormDataEntryValue | null): Promise<{ html?: string; name?: string; size?: number; error?: string }> {
-  if (!file || typeof file === "string" || file.size === 0) return { error: "Choose the playbook's HTML file." };
-  if (file.size > MAX_PLAYBOOK_BYTES) return { error: "That file is over 5 MB." };
-  if (!/\.html?$/i.test(file.name)) return { error: "Upload the playbook as an .html file." };
-  const bytes = Buffer.from(await file.arrayBuffer());
-  let html: string;
-  try { html = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return { error: "That file isn't a readable HTML page (it must be UTF-8 text)." }; }
-  html = html.replace(/^\uFEFF/, "");
-  if (!/<(!doctype html|html)[\s>]/i.test(html.slice(0, 2000))) return { error: "That file doesn't look like an HTML page." };
-  return { html, name: file.name.replace(/[^\w.\- ]+/g, "_").slice(0, 120), size: bytes.length };
-}

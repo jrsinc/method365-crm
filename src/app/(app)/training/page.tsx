@@ -3,8 +3,10 @@ import { requireModule } from "@/lib/auth/dal";
 import { date } from "@/lib/format";
 import { activePeople, canManagePlaybooks, playbookState, playbooksFor, readCounts } from "@/lib/playbooks";
 import { addPlaybook } from "@/lib/actions/playbooks";
+import { KIND_LABEL } from "@/lib/playbook-types";
+import { PlaybookForm } from "@/components/hrm/playbook-form";
 import { str, type SP } from "@/lib/page-helpers";
-import { Badge, Button, Card, Input, Label, Notice, PageHeader } from "@/components/ui";
+import { Badge, Card, Input, Label, Notice, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Playbook training" };
 
@@ -39,7 +41,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
                 <Badge tone={TONE[st]}>{st}</Badge>
               </div>
               <p className="mt-3 text-xs text-ink-3">
-                Version {b.version} · updated {date(b.updated_at)}
+                {KIND_LABEL[b.kind]} · version {b.version} · updated {date(b.updated_at)}
                 {b.read_at && st === "Read" ? ` · you confirmed ${date(b.read_at)}` : ""}
                 {hr ? ` · ${counts[b.id] ?? 0} of ${people} people have read it` : ""}
               </p>
@@ -51,15 +53,13 @@ export default async function TrainingPage({ searchParams }: { searchParams: Pro
 
       {hr && (
         <Card title="Add a playbook">
-          <form action={addPlaybook} className="grid gap-3 md:grid-cols-2">
-            <div><Label htmlFor="title" required>Title</Label><Input id="title" name="title" required maxLength={150} placeholder="e.g. Clinical Trial Supply Playbook" /></div>
-            <div><Label htmlFor="file" required>Playbook file (.html, up to 5 MB)</Label>
-              <input id="file" name="file" type="file" accept=".html,.htm,text/html" required className="block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-surface-2 file:px-3 file:py-1.5 file:text-sm" /></div>
-            <div className="md:col-span-2"><Label htmlFor="summary">Short description</Label><Input id="summary" name="summary" maxLength={500} placeholder="What it covers and who should read it" /></div>
-            <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="notify" defaultChecked /> Tell everyone in the HRM there&apos;s a new playbook to read (notification, no email)</label>
-            <div className="md:col-span-2"><Button variant="primary" type="submit">Add playbook</Button>
-              <span className="ml-3 text-xs text-ink-3">The page is shown inside the HRM exactly as it is, with its own links and search.</span></div>
-          </form>
+          <PlaybookForm action={addPlaybook} required button="Add playbook" fileLabel="File"
+            fileHelp="PowerPoint, PDF, Word, Excel, video (MP4, WebM, MOV up to 1 GB), audio, a picture or an HTML page."
+            before={<div><Label htmlFor="title" required>Title</Label><Input id="title" name="title" required maxLength={150} placeholder="e.g. Clinical Trial Supply Playbook" /></div>}
+            after={<>
+              <div className="md:col-span-2"><Label htmlFor="summary">Short description</Label><Input id="summary" name="summary" maxLength={500} placeholder="What it covers and who should read it" /></div>
+              <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="notify" defaultChecked /> Tell everyone in the HRM there&apos;s a new playbook (notification, no email)</label>
+            </>} />
         </Card>
       )}
     </div>

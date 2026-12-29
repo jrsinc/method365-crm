@@ -671,6 +671,9 @@ function migrate(db: DatabaseSync) {
   for (const [c, t] of [["home_address", "TEXT"], ["home_lat", "REAL"], ["home_lng", "REAL"]]) if (!hlc.includes(c)) db.exec(`ALTER TABLE hr_leave ADD COLUMN ${c} ${t}`);
   if (!cols("hr_attendance").includes("wfh_leave_id")) db.exec("ALTER TABLE hr_attendance ADD COLUMN wfh_leave_id TEXT");
   // Check in anywhere (set by a Super Admin). The work location is kept: it still gives the person's country and holidays.
+  // Training files other than web pages (slides, video, PDF…): the file itself is in data/playbooks (see playbook-files.ts).
+  const pbc = cols("hr_playbooks");
+  for (const [c, t] of [["kind", "TEXT NOT NULL DEFAULT 'html'"], ["mime", "TEXT"], ["stored", "TEXT"]]) if (!pbc.includes(c)) db.exec(`ALTER TABLE hr_playbooks ADD COLUMN ${c} ${t}`);
   if (!cols("hr_employees").includes("checkin_anywhere")) db.exec("ALTER TABLE hr_employees ADD COLUMN checkin_anywhere INTEGER NOT NULL DEFAULT 0");
   if (!cols("hr_attendance").includes("anywhere")) db.exec("ALTER TABLE hr_attendance ADD COLUMN anywhere INTEGER NOT NULL DEFAULT 0");
   if (!cols("hr_employees").includes("location_id")) db.exec("ALTER TABLE hr_employees ADD COLUMN location_id TEXT REFERENCES hr_locations(id) ON DELETE SET NULL");
